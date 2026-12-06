@@ -5,7 +5,7 @@ import type { Category } from '../types/category';
 import type { Warehouse, WarehouseFormValues } from '../types/warehouse';
 import type { Product, ProductFormValues } from '../types/product';
 import type { StockPage, StockQuery, StocksApiResponse } from '../types/stock';
-import type { Order, OrderApiItem, OrderPage, OrderQuery, OrdersApiResponse, OrderStatus, OrderType } from '../types/order';
+import { OrderStatus, type Order, type OrderApiItem, type OrderPage, type OrderQuery, type OrdersApiResponse, type OrderType } from '../types/order';
 
 // All HTTP calls to the API live in this file. Categories, warehouses and
 // products are loaded once on mount and kept in state (other screens need the
@@ -36,6 +36,8 @@ interface InventoryDataContextValue {
 
   addCategory: (caption: string) => Promise<void>;
 
+  // Loads the product list again, for fresh stock totals.
+  refreshProducts: () => Promise<void>;
   addProduct: (values: ProductFormValues) => Promise<void>;
   updateProduct: (uid: string, values: ProductFormValues) => Promise<void>;
   deleteProduct: (uid: string) => Promise<void>;
@@ -62,22 +64,30 @@ export function InventoryDataProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const apiFetch = useApiFetch();
 
-  useEffect(()=> {
-    const loadProducts = async ()=>{
+  const refreshProducts = useCallback(async () => {
     const response = await apiFetch(`/api/products`);
 
-    if (!response.ok){
-      throw new Error(`Failed to load products: ${response.status}`);
+    if (!response.ok) {
+      throw await apiError(response, 'load products');
     }
 
-    const data = await response.json();
+    const data: Product[] = await response.json();
     setProducts(data);
-    };
+  }, [apiFetch]);
 
-    loadProducts().catch((err) => {
+  useEffect(() => {
+    refreshProducts().catch((err) => {
       console.error(err);
     });
-  },[apiFetch])
+  }, [refreshProducts]);
+
+  // Stock totals live on the products, so reload them after anything that moves stock.
+  // The action itself already succeeded, so a failed reload is only logged.
+  const refreshProductsQuietly = () => {
+    refreshProducts().catch((err) => {
+      console.error(err);
+    });
+  };
 
   const addProduct = async (values: ProductFormValues) => {
   const response = await apiFetch(`/api/products`, {
@@ -87,11 +97,12 @@ export function InventoryDataProvider({ children }: { children: ReactNode }) {
   });
 
   if (!response.ok) {
-    throw new Error(`Failed to add product: ${response.status}`);
+    throw await apiError(response, 'add product');
   }
 
   const data = await response.json();
-  setProducts((prev) => [...prev, { ...values, uid: data.uid }]);
+  // A new product has no stock anywhere yet.
+  setProducts((prev) => [...prev, { ...values, uid: data.uid, stockQuantity: 0 }]);
 };
 
 const updateProduct = async (uid: string, values: ProductFormValues) => {
@@ -102,7 +113,7 @@ const updateProduct = async (uid: string, values: ProductFormValues) => {
   });
 
   if (!response.ok) {
-  throw new Error(`Failed to update product: ${response.status}`);
+  throw await apiError(response, 'update product');
 }
 
 setProducts((prev) => prev.map((p) => (p.uid === uid ? { ...p, ...values } : p)));
@@ -113,8 +124,9 @@ const deleteProduct = async (uid: string) => {
     method: 'DELETE',
   });
 
+  // e.g. "This product has stock history and can't be deleted."
   if (!response.ok) {
-    throw new Error(`Failed to delete product: ${response.status}`);
+    throw await apiError(response, 'delete product');
   }
 
   setProducts((prev) => prev.filter((p) => p.uid !== uid));
@@ -227,6 +239,8 @@ useEffect(()=> {
     if (!response.ok) {
       throw await apiError(response, 'adjust stock');
     }
+
+    refreshProductsQuietly();
   };
 
   // The fetch* functions only read from the API, so they keep a stable
@@ -290,8 +304,8 @@ useEffect(()=> {
     }
   };
 
-  // Completing an order moves stock on the server (incoming adds, outgoing
-  // subtracts); the Stock page fetches fresh data whenever it's opened.
+  // Completing an order moves stock on the server; the Stock page fetches
+  // fresh data whenever it's opened, and product totals are reloaded here.
   const changeOrderStatus = async (orderUid: string, newStatus: OrderStatus) => {
     const response = await apiFetch(`/api/orders/${orderUid}/status`, {
       method: 'PATCH',
@@ -302,6 +316,8 @@ useEffect(()=> {
     if (!response.ok) {
       throw await apiError(response, 'change order status');
     }
+
+    if (newStatus === OrderStatus.Completed) refreshProductsQuietly();
   };
 
   const value = useMemo<InventoryDataContextValue>(
@@ -310,6 +326,7 @@ useEffect(()=> {
       warehouses,
       products,
       addCategory,
+      refreshProducts,
       addProduct,
       updateProduct,
       deleteProduct,

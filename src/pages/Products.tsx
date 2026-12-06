@@ -6,6 +6,7 @@ import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import InputAdornment from '@mui/material/InputAdornment';
+import Alert from '@mui/material/Alert';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import { useInventoryData } from '../context/InventoryDataContext';
@@ -29,6 +30,8 @@ export function Products() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
+  // Why the last delete was refused, e.g. the product has stock history.
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const term = debouncedSearch.trim().toLowerCase();
@@ -95,6 +98,12 @@ export function Products() {
         </TextField>
       </Stack>
 
+      {deleteError && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setDeleteError(null)}>
+          {deleteError}
+        </Alert>
+      )}
+
       <ProductTable
         products={pageItems}
         categories={categories}
@@ -125,9 +134,17 @@ export function Products() {
         description={`Are you sure you want to delete "${deleting?.name}"? This cannot be undone.`}
         confirmLabel="Delete"
         onCancel={() => setDeleting(null)}
-        onConfirm={() => {
-          if (deleting) deleteProduct(deleting.uid);
+        onConfirm={async () => {
+          if (!deleting) return;
+          const product = deleting;
           setDeleting(null);
+          setDeleteError(null);
+          try {
+            await deleteProduct(product.uid);
+          } catch (err) {
+            console.error(err);
+            setDeleteError(err instanceof Error ? err.message : 'Failed to delete the product.');
+          }
         }}
       />
     </Container>

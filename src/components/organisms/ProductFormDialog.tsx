@@ -11,7 +11,7 @@ import Stack from '@mui/material/Stack';
 import type { Category } from '../../types/category';
 import type { Product, ProductFormValues } from '../../types/product';
 
-const EMPTY_FORM: ProductFormValues = { name: '', categoryUid: '', price: 0, stockQuantity: 0, description: '' };
+const EMPTY_FORM: ProductFormValues = { name: '', categoryUid: '', price: 0, description: '' };
 
 interface ProductFormDialogProps {
   open: boolean;
@@ -28,14 +28,19 @@ export function ProductFormDialog({ open, product, categories, onClose, onSubmit
 
   useEffect(() => {
     if (open) {
-      setValues(product ? { ...product, description: product.description ?? '' } : { ...EMPTY_FORM, categoryUid: categories[0]?.uid ?? '' });
+      // Only the form's fields, so the request body carries no uid or stock total.
+      setValues(
+        product
+          ? { name: product.name, categoryUid: product.categoryUid, price: product.price, description: product.description ?? '' }
+          : { ...EMPTY_FORM, categoryUid: categories[0]?.uid ?? '' },
+      );
       setError(null);
     }
   }, [open, product, categories]);
 
   const handleChange = (field: keyof ProductFormValues) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
-    const value = field === 'price' || field === 'stockQuantity' ? Number(raw) : raw;
+    const value = field === 'price' ? Number(raw) : raw;
     setValues((v) => ({ ...v, [field]: value }));
   };
 
@@ -53,7 +58,7 @@ export function ProductFormDialog({ open, product, categories, onClose, onSubmit
     }
   };
 
-  const isValid = values.name.trim() && values.categoryUid && values.price >= 0 && values.stockQuantity >= 0;
+  const isValid = values.name.trim() && values.categoryUid && values.price >= 0;
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
@@ -77,14 +82,7 @@ export function ProductFormDialog({ open, product, categories, onClose, onSubmit
             fullWidth
             slotProps={{ htmlInput: { min: 0, step: 0.01 } }}
           />
-          <TextField
-            label="Stock quantity"
-            type="number"
-            value={values.stockQuantity}
-            onChange={handleChange('stockQuantity')}
-            fullWidth
-            slotProps={{ htmlInput: { min: 0, step: 1 } }}
-          />
+
           <TextField
             label="Description"
             value={values.description}
