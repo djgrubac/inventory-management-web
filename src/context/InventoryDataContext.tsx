@@ -5,7 +5,7 @@ import type { Category } from '../types/category';
 import type { Warehouse, WarehouseFormValues } from '../types/warehouse';
 import type { Product, ProductFormValues } from '../types/product';
 import type { StockPage, StockQuery, StocksApiResponse } from '../types/stock';
-import type { StockAdjustValues } from '../types/stockMovement';
+import type { StockAdjustValues, StockMovementPage, StockMovementQuery, StockMovementsApiResponse } from '../types/stockMovement';
 import { OrderStatus, type Order, type OrderApiItem, type OrderPage, type OrderQuery, type OrdersApiResponse, type OrderType } from '../types/order';
 
 // All HTTP calls to the API live in this file. Categories, warehouses and
@@ -51,6 +51,8 @@ interface InventoryDataContextValue {
 
   fetchStocks: (query: StockQuery) => Promise<StockPage>;
   adjustStock: (warehouseUid: string, productUid: string, values: StockAdjustValues) => Promise<void>;
+  // The item card: one product's movements with a running balance.
+  fetchStockMovements: (query: StockMovementQuery) => Promise<StockMovementPage>;
 
   fetchOrders: (query: OrderQuery) => Promise<OrderPage>;
   fetchOrder: (uid: string) => Promise<Order | null>;
@@ -255,6 +257,23 @@ useEffect(()=> {
     refreshProductsQuietly();
   };
 
+  const fetchStockMovements = useCallback(async (query: StockMovementQuery): Promise<StockMovementPage> => {
+    const response = await apiFetch(`/api/stocks/movements?${toQueryString(query)}`);
+
+    if (!response.ok) {
+      throw await apiError(response, 'load stock movements');
+    }
+
+    const data: StockMovementsApiResponse = await response.json();
+    return {
+      productName: data.productName,
+      openingBalance: data.openingBalance,
+      closingBalance: data.closingBalance,
+      movements: data.movements,
+      totalCount: data.totalCount,
+    };
+  }, [apiFetch]);
+
   // The fetch* functions only read from the API, so they keep a stable
   // identity and pages can safely list them as effect dependencies.
   const fetchOrders = useCallback(async (query: OrderQuery): Promise<OrderPage> => {
@@ -347,6 +366,7 @@ useEffect(()=> {
       updateWarehouse,
       fetchStocks,
       adjustStock,
+      fetchStockMovements,
       fetchOrders,
       fetchOrder,
       createOrder,

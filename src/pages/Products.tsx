@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
@@ -17,9 +18,11 @@ import { ProductFormDialog } from '../components/organisms/ProductFormDialog';
 import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { useClientPagination } from '../hooks/usePagination';
+import { itemCardPath } from '../lib/itemCard';
 import type { Product } from '../types/product';
 
 export function Products() {
+  const navigate = useNavigate();
   const { products, categories, addProduct, updateProduct, deleteProduct } = useInventoryData();
   const { canEditCatalog, canDeleteProducts } = useCurrentUser();
 
@@ -109,6 +112,7 @@ export function Products() {
         categories={categories}
         onEdit={canEditCatalog ? openEdit : undefined}
         onDelete={canDeleteProducts ? setDeleting : undefined}
+        onOpenCard={(p) => navigate(itemCardPath(p.uid))}
         footer={
           <TablePaginationBar
             count={filtered.length}
