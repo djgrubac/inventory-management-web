@@ -199,12 +199,10 @@ export function StockPage() {
       <StockAdjustDialog
         open={!!adjusting}
         stock={adjusting}
-        productName={adjusting?.productName ?? ''}
-        warehouseName={adjusting?.warehouseName ?? ''}
         onClose={() => setAdjusting(null)}
-        onSubmit={async (newQuantity) => {
+        onSubmit={async (values) => {
           if (!adjusting) return;
-          await adjustStock(adjusting.warehouseUid, adjusting.productUid, newQuantity);
+          await adjustStock(adjusting.warehouseUid, adjusting.productUid, values);
           setReloadKey((k) => k + 1);
         }}
       />

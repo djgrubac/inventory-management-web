@@ -5,6 +5,7 @@ import type { Category } from '../types/category';
 import type { Warehouse, WarehouseFormValues } from '../types/warehouse';
 import type { Product, ProductFormValues } from '../types/product';
 import type { StockPage, StockQuery, StocksApiResponse } from '../types/stock';
+import type { StockAdjustValues } from '../types/stockMovement';
 import { OrderStatus, type Order, type OrderApiItem, type OrderPage, type OrderQuery, type OrdersApiResponse, type OrderType } from '../types/order';
 
 // All HTTP calls to the API live in this file. Categories, warehouses and
@@ -46,7 +47,7 @@ interface InventoryDataContextValue {
   updateWarehouse: (uid: string, values: WarehouseFormValues) => Promise<void>;
 
   fetchStocks: (query: StockQuery) => Promise<StockPage>;
-  adjustStock: (warehouseUid: string, productUid: string, newQuantity: number) => Promise<void>;
+  adjustStock: (warehouseUid: string, productUid: string, values: StockAdjustValues) => Promise<void>;
 
   fetchOrders: (query: OrderQuery) => Promise<OrderPage>;
   fetchOrder: (uid: string) => Promise<Order | null>;
@@ -229,11 +230,18 @@ useEffect(()=> {
     };
   }, [apiFetch]);
 
-  const adjustStock = async (warehouseUid: string, productUid: string, newQuantity: number) => {
+  // e.g. 400 "Quantity unchanged." or 409 "Stock changed at the same time. Please try again."
+  const adjustStock = async (warehouseUid: string, productUid: string, values: StockAdjustValues) => {
     const response = await apiFetch(`/api/stocks/adjust`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ warehouseUid, productUid, newQuantity }),
+      body: JSON.stringify({
+        warehouseUid,
+        productUid,
+        countedQuantity: values.countedQuantity,
+        reason: values.reason,
+        note: values.note.trim() || null,
+      }),
     });
 
     if (!response.ok) {
