@@ -20,7 +20,7 @@ import { PriceLabel } from '../components/atoms/PriceLabel';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { getStockLevel } from '../types/product';
 import { OrderStatus, type Order } from '../types/order';
-import { orderStatusColor, orderStatusLabel, orderTotal, orderTypeLabel } from '../lib/orderLabels';
+import { isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeColor, orderTypeLabel, orderWarehouseLabel } from '../lib/orderLabels';
 
 export function Dashboard() {
   const navigate = useNavigate();
@@ -81,14 +81,14 @@ export function Dashboard() {
             {recentOrders.map((order) => (
               <TableRow key={order.uid} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/orders/${order.uid}`)}>
                 <TableCell>{new Date(order.created).toLocaleString()}</TableCell>
-                <TableCell>{warehouses.find((w) => w.uid === order.warehouseUid)?.name}</TableCell>
-                <TableCell>{orderTypeLabel(order.type)}</TableCell>
+                <TableCell>{orderWarehouseLabel(order)}</TableCell>
+                <TableCell>
+                  <Chip label={orderTypeLabel(order.type)} color={orderTypeColor(order.type)} variant="outlined" size="small" />
+                </TableCell>
                 <TableCell>
                   <Chip label={orderStatusLabel(order.status)} color={orderStatusColor(order.status)} size="small" />
                 </TableCell>
-                <TableCell align="right">
-                  <PriceLabel value={orderTotal(order)} />
-                </TableCell>
+                <TableCell align="right">{isTransfer(order) ? '—' : <PriceLabel value={orderTotal(order)} />}</TableCell>
               </TableRow>
             ))}
             {recentOrders.length === 0 && (

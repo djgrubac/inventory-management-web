@@ -26,9 +26,9 @@ import { PriceLabel } from '../components/atoms/PriceLabel';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { usePagination } from '../hooks/usePagination';
 import { OrderType, type OrderPage } from '../types/order';
-import { orderStatusColor, orderStatusLabel, orderTotal, orderTypeLabel } from '../lib/orderLabels';
+import { isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeColor, orderTypeLabel, orderWarehouseLabel } from '../lib/orderLabels';
 
-type TabFilter = 'all' | typeof OrderType.Incoming | typeof OrderType.Outgoing;
+type TabFilter = 'all' | OrderType;
 
 const EMPTY_PAGE: OrderPage = { orders: [], totalCount: 0 };
 
@@ -44,7 +44,8 @@ export function Orders() {
   const [searchParams, setSearchParams] = useSearchParams();
   const warehouseUid = searchParams.get('warehouse') || warehouses[0]?.uid || '';
   const typeParam = Number(searchParams.get('type'));
-  const tab: TabFilter = typeParam === OrderType.Incoming || typeParam === OrderType.Outgoing ? typeParam : 'all';
+  const tab: TabFilter =
+    typeParam === OrderType.Incoming || typeParam === OrderType.Outgoing || typeParam === OrderType.Transfer ? typeParam : 'all';
 
   const { page, rowsPerPage, setPage, setRowsPerPage, resetPage } = usePagination();
   const [result, setResult] = useState<OrderPage>(EMPTY_PAGE);
@@ -126,6 +127,7 @@ export function Orders() {
           <Tab label="All" value="all" />
           <Tab label="Incoming" value={OrderType.Incoming} />
           <Tab label="Outgoing" value={OrderType.Outgoing} />
+          <Tab label="Transfer" value={OrderType.Transfer} />
         </Tabs>
       </Stack>
 
@@ -151,14 +153,20 @@ export function Orders() {
             {result.orders.map((order) => (
               <TableRow key={order.uid} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/orders/${order.uid}`)}>
                 <TableCell>{new Date(order.created).toLocaleString()}</TableCell>
-                <TableCell>{orderTypeLabel(order.type)}</TableCell>
+                <TableCell>
+                  <Chip label={orderTypeLabel(order.type)} color={orderTypeColor(order.type)} variant="outlined" size="small" />
+                  {/* A warehouse's list includes transfers into it, so say which way it goes. */}
+                  {isTransfer(order) && (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                      {orderWarehouseLabel(order)}
+                    </Typography>
+                  )}
+                </TableCell>
                 <TableCell>
                   <Chip label={orderStatusLabel(order.status)} color={orderStatusColor(order.status)} size="small" />
                 </TableCell>
                 <TableCell align="right">{order.items.length}</TableCell>
-                <TableCell align="right">
-                  <PriceLabel value={orderTotal(order)} />
-                </TableCell>
+                <TableCell align="right">{isTransfer(order) ? '—' : <PriceLabel value={orderTotal(order)} />}</TableCell>
               </TableRow>
             ))}
             {!loading && !error && result.orders.length === 0 && (
@@ -184,8 +192,8 @@ export function Orders() {
         warehouses={writableWarehouses}
         defaultWarehouseUid={canWrite(warehouseUid) ? warehouseUid : (writableWarehouses[0]?.uid ?? '')}
         onClose={() => setDialogOpen(false)}
-        onSubmit={async (type, uid) => {
-          const orderUid = await createOrder(type, uid);
+        onSubmit={async (type, uid, destinationUid) => {
+          const orderUid = await createOrder(type, uid, destinationUid);
           navigate(`/orders/${orderUid}`);
         }}
       />

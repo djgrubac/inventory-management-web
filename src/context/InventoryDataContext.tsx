@@ -20,6 +20,9 @@ function toOrder(item: OrderApiItem): Order {
     status: item.status,
     type: item.type,
     warehouseUid: item.warehouse.uid,
+    warehouseName: item.warehouse.name,
+    destinationWarehouseUid: item.destinationWarehouse?.uid ?? null,
+    destinationWarehouseName: item.destinationWarehouse?.name ?? null,
     created: item.created,
     items: item.items.map((i) => ({
       productUid: i.product.uid,
@@ -51,7 +54,8 @@ interface InventoryDataContextValue {
 
   fetchOrders: (query: OrderQuery) => Promise<OrderPage>;
   fetchOrder: (uid: string) => Promise<Order | null>;
-  createOrder: (type: OrderType, warehouseUid: string) => Promise<string>;
+  // destinationWarehouseUid: transfers only.
+  createOrder: (type: OrderType, warehouseUid: string, destinationWarehouseUid?: string) => Promise<string>;
   addOrderItem: (orderUid: string, productUid: string, quantity: number) => Promise<void>;
   removeOrderItem: (orderUid: string, productUid: string) => Promise<void>;
   changeOrderStatus: (orderUid: string, newStatus: OrderStatus) => Promise<void>;
@@ -275,11 +279,12 @@ useEffect(()=> {
     return toOrder(await response.json());
   }, [apiFetch]);
 
-  const createOrder = async (type: OrderType, warehouseUid: string) => {
+  // The API requires a destination for transfers and refuses one on other orders.
+  const createOrder = async (type: OrderType, warehouseUid: string, destinationWarehouseUid?: string) => {
     const response = await apiFetch(`/api/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type, warehouseUid }),
+      body: JSON.stringify({ type, warehouseUid, destinationWarehouseUid: destinationWarehouseUid ?? null }),
     });
 
     if (!response.ok) {
