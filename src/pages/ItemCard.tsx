@@ -104,6 +104,33 @@ export function ItemCard() {
     };
   }, [fetchStockMovements, productUid, warehouseUid, from, to, type, page, rowsPerPage, rangeInvalid]);
 
+  // An empty range can hide older history (a product that hasn't moved lately looks
+  // like it never moved), so look up the last movement before it, as a hint.
+  const rangeEmpty = !!result && result.totalCount === 0 && !loading && !error && !rangeInvalid;
+  const [lastBefore, setLastBefore] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLastBefore(null);
+    if (!rangeEmpty || !from) return;
+
+    let ignore = false;
+    const before = { productUid, warehouseUid: warehouseUid || undefined, type, to: localMidnightIso(from) };
+    // Oldest first, so the last movement is on the last one-row page.
+    fetchStockMovements({ ...before, pageSize: 1 })
+      .then((first) => (first.totalCount > 0 ? fetchStockMovements({ ...before, pageNumber: first.totalCount, pageSize: 1 }) : null))
+      .then((last) => {
+        if (!ignore) setLastBefore(last?.movements[0]?.occurredAt ?? null);
+      })
+      .catch((err) => {
+        // Only a hint: the page works without it.
+        console.error(err);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [fetchStockMovements, productUid, warehouseUid, type, from, rangeEmpty]);
+
   const updateFilter = (key: FilterKey, value: string) => {
     setSearchParams(
       (prev) => {
@@ -111,6 +138,20 @@ export function ItemCard() {
         // A cleared date stays in the URL as empty, meaning "no limit"; a missing one means the default.
         if (value || key === 'from' || key === 'to') next.set(key, value);
         else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+    resetPage();
+  };
+
+  // Both dates cleared: every movement, from the start of history until now.
+  const showAllHistory = () => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('from', '');
+        next.set('to', '');
         return next;
       },
       { replace: true },
@@ -250,8 +291,18 @@ export function ItemCard() {
             ))}
             {!loading && !error && rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={columnCount} align="center">
+                <TableCell colSpan={columnCount} align="center" sx={{ py: 3 }}>
                   <Typography color="text.secondary">No movements in this range.</Typography>
+                  {lastBefore && (
+                    <Typography variant="body2" color="text.secondary">
+                      The last one before it was on {new Date(lastBefore).toLocaleDateString()}.
+                    </Typography>
+                  )}
+                  {(from || to) && !rangeInvalid && (
+                    <Button size="small" sx={{ mt: 1 }} onClick={showAllHistory}>
+                      Show all history
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             )}
