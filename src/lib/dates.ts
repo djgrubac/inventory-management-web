@@ -2,17 +2,29 @@
 // Never derive one from toISOString(): that is the UTC day, which is off by one for part of
 // the day anywhere east or west of UTC.
 
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function pad(value: number, length = 2): string {
+  return String(value).padStart(length, '0');
 }
 
 function toDateString(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+// setFullYear, not new Date(y, m, d): the constructor maps years 0-99 to 1900-1999,
+// and a date input passes through years like 0020 while one is being typed.
 function parse(date: string): Date {
   const [year, month, day] = date.split('-').map(Number);
-  return new Date(year, month - 1, day);
+  const result = new Date(0);
+  result.setFullYear(year, month - 1, day);
+  result.setHours(0, 0, 0, 0);
+  return result;
+}
+
+// A real calendar day in "YYYY-MM-DD" form; rejects "2026-11", "abc" and "2026-02-30".
+export function isValidLocalDate(date: string): boolean {
+  return DATE_PATTERN.test(date) && toDateString(parse(date)) === date;
 }
 
 export function todayLocal(): string {

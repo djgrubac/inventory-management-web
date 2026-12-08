@@ -213,8 +213,12 @@ export function StockPage() {
         onClose={() => setAdjusting(null)}
         onSubmit={async (values) => {
           if (!adjusting) return;
-          await adjustStock(adjusting.warehouseUid, adjusting.productUid, values);
-          setReloadKey((k) => k + 1);
+          try {
+            await adjustStock(adjusting.warehouseUid, adjusting.productUid, values);
+          } finally {
+            // Reload either way: a refusal such as "Quantity unchanged." usually means this row was stale.
+            setReloadKey((k) => k + 1);
+          }
         }}
       />
     </Container>

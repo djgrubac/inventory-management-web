@@ -106,6 +106,7 @@ export function StockAdjustDialog({ open, stock, onClose, onSubmit }: StockAdjus
             select
             value={reason}
             onChange={(e) => setReason(e.target.value === '' ? '' : (Number(e.target.value) as AdjustmentReason))}
+            helperText={countValid && difference !== 0 && reason === '' ? 'Choose a reason' : ' '}
             fullWidth
           >
             {Object.values(AdjustmentReason).map((r) => (

@@ -22,16 +22,21 @@ import { useInventoryData } from '../context/InventoryDataContext';
 import { StatCard } from '../components/molecules/StatCard';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { usePagination } from '../hooks/usePagination';
-import { addDays, formatLocalDate, localMidnightIso, todayLocal } from '../lib/dates';
+import { addDays, formatLocalDate, isValidLocalDate, localMidnightIso, todayLocal } from '../lib/dates';
 import { ITEM_CARD_DEFAULT_DAYS } from '../lib/itemCard';
 import { adjustmentReasonLabel, formatSignedQuantity, movementTypeLabel, signedQuantityColor } from '../lib/stockMovementLabels';
 import { StockMovementType, type StockMovement, type StockMovementPage } from '../types/stockMovement';
 
-const EMPTY_PAGE: StockMovementPage = { productName: '', openingBalance: 0, closingBalance: 0, movements: [], totalCount: 0 };
-
 const MOVEMENT_TYPES = Object.values(StockMovementType);
 
 type FilterKey = 'warehouse' | 'type' | 'from' | 'to';
+
+// A date filter from the URL. Empty means "no limit"; missing or malformed (a
+// truncated link, say) means the default, so a bad link can't break the page.
+function dateFilter(value: string | null, fallback: string): string {
+  if (value === '') return '';
+  return value !== null && isValidLocalDate(value) ? value : fallback;
+}
 
 // The item card: one product's stock movements, oldest first, with a running
 // balance. Filters live in the URL so the browser's Back button from an order
@@ -49,18 +54,23 @@ export function ItemCard() {
   const warehouseUid = searchParams.get('warehouse') ?? '';
   const typeParam = Number(searchParams.get('type'));
   const type = MOVEMENT_TYPES.find((t) => t === typeParam);
-  // Missing from the URL: the default range. Present but empty: no limit.
-  const from = searchParams.get('from') ?? addDays(today, -(ITEM_CARD_DEFAULT_DAYS - 1));
-  const to = searchParams.get('to') ?? today;
+  const from = dateFilter(searchParams.get('from'), addDays(today, -(ITEM_CARD_DEFAULT_DAYS - 1)));
+  const to = dateFilter(searchParams.get('to'), today);
   const rangeInvalid = !!from && !!to && from > to;
 
   const { page, rowsPerPage, setPage, setRowsPerPage, resetPage } = usePagination(25);
-  const [result, setResult] = useState<StockMovementPage>(EMPTY_PAGE);
+  // null until a page has loaded, and after an error: the balances then show "—", not a made-up 0.
+  const [result, setResult] = useState<StockMovementPage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!productUid || rangeInvalid) return;
+    if (!productUid || rangeInvalid) {
+      // Nothing is fetched, so nothing is loading; a cancelled request won't clear these.
+      setLoading(false);
+      setError(null);
+      return;
+    }
 
     let ignore = false;
     setLoading(true);
@@ -81,7 +91,7 @@ export function ItemCard() {
       .catch((err) => {
         console.error(err);
         if (!ignore) {
-          setResult(EMPTY_PAGE);
+          setResult(null);
           setError(err instanceof Error ? err.message : 'Failed to load stock movements.');
         }
       })
@@ -114,10 +124,11 @@ export function ItemCard() {
     else navigate(-1);
   };
 
-  const productName = result.productName || products.find((p) => p.uid === productUid)?.name || '';
+  const productName = result?.productName || products.find((p) => p.uid === productUid)?.name || '';
   const showWarehouse = !warehouseUid;
   const columnCount = showWarehouse ? 8 : 7;
-  const rows = rangeInvalid ? [] : result.movements;
+  const shown = rangeInvalid ? null : result;
+  const rows = shown?.movements ?? [];
   const openingLabel = `Opening balance · ${from ? `Start of ${formatLocalDate(from)}` : 'Start of history'}`;
   const closingLabel = `Closing balance · ${to ? `End of ${formatLocalDate(to)}` : 'Now'}`;
 
@@ -185,10 +196,10 @@ export function ItemCard() {
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <StatCard label={openingLabel} value={rangeInvalid ? '—' : result.openingBalance} />
+          <StatCard label={openingLabel} value={shown ? shown.openingBalance : '—'} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <StatCard label={closingLabel} value={rangeInvalid ? '—' : result.closingBalance} />
+          <StatCard label={closingLabel} value={shown ? shown.closingBalance : '—'} />
         </Grid>
       </Grid>
 
@@ -247,7 +258,7 @@ export function ItemCard() {
           </TableBody>
         </Table>
         <TablePaginationBar
-          count={rangeInvalid ? 0 : result.totalCount}
+          count={shown?.totalCount ?? 0}
           page={page}
           rowsPerPage={rowsPerPage}
           onPageChange={setPage}
