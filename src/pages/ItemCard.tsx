@@ -286,7 +286,8 @@ export function ItemCard() {
                 <TableCell>
                   <MovementSource movement={movement} />
                 </TableCell>
-                <TableCell>{movement.user ?? '—'}</TableCell>
+                {/* No user: an opening balance, or history from the old login, so not a person here. */}
+                <TableCell>{movement.user ?? 'System'}</TableCell>
               </TableRow>
             ))}
             {!loading && !error && rows.length === 0 && (

@@ -43,7 +43,7 @@ export interface StockMovement {
   orderUid: string | null;
   // Transfers only: where the stock went to or came from, even if the user can't read it.
   otherWarehouse: { uid: string; name: string } | null;
-  // Name, else email, else Auth0 id; null for rebuilt history.
+  // Name, else email; null for opening balances and ids that match no user (shown as "System").
   user: string | null;
 }
 
