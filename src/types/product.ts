@@ -3,16 +3,17 @@ export interface Product {
   name: string;
   categoryUid: string;
   price: number;
+  // Total over the warehouses the user can read, worked out by the API.
   stockQuantity: number;
   // The API returns null for products saved without a description.
   description: string | null;
 }
 
+// Stock isn't part of the product: it changes only through orders and adjustments.
 export interface ProductFormValues {
   name: string;
   categoryUid: string;
   price: number;
-  stockQuantity: number;
   description: string;
 }
 

@@ -5,7 +5,38 @@ export function orderTotal(order: Order): number {
 }
 
 export function orderTypeLabel(type: OrderType): string {
-  return type === OrderType.Incoming ? 'Incoming' : 'Outgoing';
+  switch (type) {
+    case OrderType.Incoming:
+      return 'Incoming';
+    case OrderType.Outgoing:
+      return 'Outgoing';
+    case OrderType.Transfer:
+      return 'Transfer';
+    default:
+      return 'Unknown';
+  }
+}
+
+export function orderTypeColor(type: OrderType): 'primary' | 'secondary' | 'info' {
+  switch (type) {
+    case OrderType.Outgoing:
+      return 'secondary';
+    case OrderType.Transfer:
+      return 'info';
+    default:
+      return 'primary';
+  }
+}
+
+export function isTransfer(order: Pick<Order, 'type'>): boolean {
+  return order.type === OrderType.Transfer;
+}
+
+// "North → South" for a transfer, otherwise the order's warehouse.
+export function orderWarehouseLabel(order: Order): string {
+  return isTransfer(order) && order.destinationWarehouseName
+    ? `${order.warehouseName} → ${order.destinationWarehouseName}`
+    : order.warehouseName;
 }
 
 export function orderStatusLabel(status: OrderStatus): string {

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useApiFetch } from '../hooks/useApiFetch';
 import { apiError } from '../lib/api';
 import { Role, WarehousePermission, type CurrentUser } from '../types/user';
+import type { Order } from '../types/order';
 
 interface CurrentUserContextValue {
   user: CurrentUser | null;
@@ -17,6 +18,8 @@ interface CurrentUserContextValue {
   canDeleteProducts: boolean;
   // Adjust stock and create or change orders in this warehouse.
   canWrite: (warehouseUid: string) => boolean;
+  // Change this order: Write on its warehouse and, for a transfer, on the destination too.
+  canWriteOrder: (order: Pick<Order, 'warehouseUid' | 'destinationWarehouseUid'>) => boolean;
   // Edit the warehouse's details: Write on it, and Manager or Administrator.
   canEditWarehouse: (warehouseUid: string) => boolean;
 }
@@ -56,6 +59,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     const writable = new Set(
       user?.warehouses.filter((w) => w.permission === WarehousePermission.Write).map((w) => w.warehouseUid),
     );
+    const canWrite = (warehouseUid: string) => isAdministrator || writable.has(warehouseUid);
     return {
       user,
       loading,
@@ -65,7 +69,9 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
       canManageUsers: (user?.assignableRoles.length ?? 0) > 0,
       canEditCatalog: isAdministrator || isManager,
       canDeleteProducts: isAdministrator,
-      canWrite: (warehouseUid) => isAdministrator || writable.has(warehouseUid),
+      canWrite,
+      canWriteOrder: (order) =>
+        canWrite(order.warehouseUid) && (order.destinationWarehouseUid === null || canWrite(order.destinationWarehouseUid)),
       canEditWarehouse: (warehouseUid) => isAdministrator || (isManager && writable.has(warehouseUid)),
     };
   }, [user, loading, error, refresh]);

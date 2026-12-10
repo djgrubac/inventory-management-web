@@ -16,10 +16,11 @@ interface ProductTableProps {
   categories: Category[];
   onEdit?: (product: Product) => void;
   onDelete?: (product: Product) => void;
+  onOpenCard?: (product: Product) => void;
   footer?: ReactNode;
 }
 
-export function ProductTable({ products, categories, onEdit, onDelete, footer }: ProductTableProps) {
+export function ProductTable({ products, categories, onEdit, onDelete, onOpenCard, footer }: ProductTableProps) {
   const categoryCaption = (categoryUid: string) => categories.find((c) => c.uid === categoryUid)?.caption ?? 'Uncategorized';
 
   return (
@@ -43,6 +44,7 @@ export function ProductTable({ products, categories, onEdit, onDelete, footer }:
               categoryCaption={categoryCaption(product.categoryUid)}
               onEdit={onEdit}
               onDelete={onDelete}
+              onOpenCard={onOpenCard}
             />
           ))}
           {products.length === 0 && (

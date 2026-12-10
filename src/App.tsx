@@ -12,6 +12,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Warehouses } from './pages/Warehouses';
 import { StockPage } from './pages/Stock';
 import { Products } from './pages/Products';
+import { ItemCard } from './pages/ItemCard';
 import { Orders } from './pages/Orders';
 import { OrderDetail } from './pages/OrderDetail';
 import { Users } from './pages/Users';
@@ -61,6 +62,7 @@ function AppRoutes() {
       <Route path="/warehouses" element={<Warehouses />} />
       <Route path="/stock" element={<StockPage />} />
       <Route path="/products" element={<Products />} />
+      <Route path="/products/:productUid/card" element={<ItemCard />} />
       <Route path="/orders" element={<Orders />} />
       <Route path="/orders/:uid" element={<OrderDetail />} />
       {canManageUsers && <Route path="/users" element={<Users />} />}

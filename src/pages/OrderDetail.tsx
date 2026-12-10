@@ -26,7 +26,7 @@ import { PriceLabel } from '../components/atoms/PriceLabel';
 import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
 import { OrderStatus, OrderType, type Order } from '../types/order';
 import type { Product } from '../types/product';
-import { isOrderEditable, orderStatusColor, orderStatusLabel, orderTotal, orderTypeLabel } from '../lib/orderLabels';
+import { isOrderEditable, isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeLabel } from '../lib/orderLabels';
 
 type PendingStatusChange = typeof OrderStatus.Completed | typeof OrderStatus.Cancelled;
 
@@ -34,7 +34,7 @@ export function OrderDetail() {
   const { uid = '' } = useParams<{ uid: string }>();
   const navigate = useNavigate();
   const { products, warehouses, fetchOrder, addOrderItem, removeOrderItem, changeOrderStatus } = useInventoryData();
-  const { canWrite } = useCurrentUser();
+  const { canWriteOrder } = useCurrentUser();
 
   // undefined = still loading, null = not found
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
@@ -61,6 +61,8 @@ export function OrderDetail() {
 
   // Runs a mutation, then reloads the order so totals and merged quantities
   // come from the server. Errors (e.g. insufficient stock) are shown inline.
+  // After a failure the order is reloaded too: a 409 means someone else changed
+  // it, so the message appears next to its current state.
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setActionError(null);
@@ -71,6 +73,7 @@ export function OrderDetail() {
     } catch (err) {
       console.error(err);
       setActionError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+      await loadOrder().catch((reloadErr) => console.error(reloadErr));
       return false;
     } finally {
       setBusy(false);
@@ -101,9 +104,19 @@ export function OrderDetail() {
     );
   }
 
-  const warehouse = warehouses.find((w) => w.uid === order.warehouseUid);
+  const transfer = isTransfer(order);
+  // Names come from the order: the user may be able to read only one side of a transfer.
+  const route = transfer
+    ? `From ${order.warehouseName} → To ${order.destinationWarehouseName ?? ''}`
+    : order.warehouseName;
   // Read-only users see the order but none of the controls that change it.
-  const editable = isOrderEditable(order.status) && canWrite(order.warehouseUid);
+  const editable = isOrderEditable(order.status) && canWriteOrder(order);
+  // Back to a warehouse list the user can read: the source, else the destination.
+  const backWarehouseUid = warehouses.some((w) => w.uid === order.warehouseUid)
+    ? order.warehouseUid
+    : (order.destinationWarehouseUid ?? order.warehouseUid);
+  // Transfers carry no prices on screen.
+  const columnCount = (transfer ? 2 : 4) + (editable ? 1 : 0);
   const quantity = Number(newQuantity);
 
   const handleAddItem = async () => {
@@ -124,7 +137,7 @@ export function OrderDetail() {
 
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>
-      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(`/orders?warehouse=${order.warehouseUid}`)} sx={{ mb: 2 }}>
+      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(`/orders?warehouse=${backWarehouseUid}`)} sx={{ mb: 2 }}>
         Back to orders
       </Button>
 
@@ -132,12 +145,15 @@ export function OrderDetail() {
         <Typography variant="h4">{orderTypeLabel(order.type)} order</Typography>
         <Chip label={orderStatusLabel(order.status)} color={orderStatusColor(order.status)} />
       </Stack>
-      <Typography color="text.secondary" gutterBottom>
-        {warehouse?.name} · Created {new Date(order.created).toLocaleString()}
+      <Typography color="text.secondary" gutterBottom sx={transfer ? { mb: 2 } : undefined}>
+        {route} · Created {new Date(order.created).toLocaleString()}
       </Typography>
-      <Typography variant="h6" sx={{ mb: 2 }}>
-        Total: <PriceLabel value={orderTotal(order)} />
-      </Typography>
+      {!transfer && (
+        <Typography variant="h6" sx={{ mb: 2 }}>
+          Total: <PriceLabel value={orderTotal(order)} />
+        </Typography>
+      )}
+
 
       {actionError && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setActionError(null)}>
@@ -162,8 +178,8 @@ export function OrderDetail() {
             <TableRow>
               <TableCell>Product</TableCell>
               <TableCell align="right">Quantity</TableCell>
-              <TableCell align="right">Unit price</TableCell>
-              <TableCell align="right">Total</TableCell>
+              {!transfer && <TableCell align="right">Unit price</TableCell>}
+              {!transfer && <TableCell align="right">Total</TableCell>}
               {editable && <TableCell align="right">Actions</TableCell>}
             </TableRow>
           </TableHead>
@@ -172,12 +188,16 @@ export function OrderDetail() {
               <TableRow key={item.productUid} hover>
                 <TableCell>{item.productName}</TableCell>
                 <TableCell align="right">{item.quantity}</TableCell>
-                <TableCell align="right">
-                  <PriceLabel value={item.unitPrice} />
-                </TableCell>
-                <TableCell align="right">
-                  <PriceLabel value={item.unitPrice * item.quantity} />
-                </TableCell>
+                {!transfer && (
+                  <TableCell align="right">
+                    <PriceLabel value={item.unitPrice} />
+                  </TableCell>
+                )}
+                {!transfer && (
+                  <TableCell align="right">
+                    <PriceLabel value={item.unitPrice * item.quantity} />
+                  </TableCell>
+                )}
                 {editable && (
                   <TableCell align="right">
                     <IconButton
@@ -194,7 +214,7 @@ export function OrderDetail() {
             ))}
             {order.items.length === 0 && (
               <TableRow>
-                <TableCell colSpan={editable ? 5 : 4} align="center">
+                <TableCell colSpan={columnCount} align="center">
                   <Typography color="text.secondary">No items on this order yet.</Typography>
                 </TableCell>
               </TableRow>
@@ -240,7 +260,9 @@ export function OrderDetail() {
         title={confirming === OrderStatus.Completed ? 'Complete order' : 'Cancel order'}
         description={
           confirming === OrderStatus.Completed
-            ? `Completing this order will ${order.type === OrderType.Incoming ? 'add its items to' : 'remove its items from'} stock at ${warehouse?.name ?? 'the warehouse'}. This cannot be undone.`
+            ? transfer
+              ? `Completing this order will move its items from ${order.warehouseName} to ${order.destinationWarehouseName ?? 'the destination'}. This cannot be undone.`
+              : `Completing this order will ${order.type === OrderType.Incoming ? 'add its items to' : 'remove its items from'} stock at ${order.warehouseName}. This cannot be undone.`
             : 'Cancelling this order is final - it can no longer be edited or completed.'
         }
         confirmLabel={confirming === OrderStatus.Completed ? 'Complete' : 'Yes, cancel it'}

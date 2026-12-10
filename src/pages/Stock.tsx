@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
@@ -16,18 +17,21 @@ import Alert from '@mui/material/Alert';
 import LinearProgress from '@mui/material/LinearProgress';
 import IconButton from '@mui/material/IconButton';
 import TuneIcon from '@mui/icons-material/Tune';
+import HistoryIcon from '@mui/icons-material/History';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { useCurrentUser } from '../context/CurrentUserContext';
 import { StockStatusChip } from '../components/atoms/StockStatusChip';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { StockAdjustDialog } from '../components/organisms/StockAdjustDialog';
 import { usePagination } from '../hooks/usePagination';
+import { itemCardPath } from '../lib/itemCard';
 import { getStockLevel, type Product } from '../types/product';
 import type { Stock, StockPage as StockPageResult } from '../types/stock';
 
 const EMPTY_PAGE: StockPageResult = { stocks: [], totalCount: 0 };
 
 export function StockPage() {
+  const navigate = useNavigate();
   const { products, warehouses, categories, fetchStocks, adjustStock } = useInventoryData();
   const { canWrite } = useCurrentUser();
 
@@ -170,6 +174,13 @@ export function StockPage() {
                   <StockStatusChip level={getStockLevel(stock.quantity)} />
                 </TableCell>
                 <TableCell align="right">
+                  <IconButton
+                    size="small"
+                    aria-label="Item card"
+                    onClick={() => navigate(itemCardPath(stock.productUid, stock.warehouseUid))}
+                  >
+                    <HistoryIcon fontSize="small" />
+                  </IconButton>
                   {canWrite(stock.warehouseUid) && (
                     <IconButton size="small" aria-label="Adjust stock" onClick={() => setAdjusting(stock)}>
                       <TuneIcon fontSize="small" />
@@ -199,13 +210,15 @@ export function StockPage() {
       <StockAdjustDialog
         open={!!adjusting}
         stock={adjusting}
-        productName={adjusting?.productName ?? ''}
-        warehouseName={adjusting?.warehouseName ?? ''}
         onClose={() => setAdjusting(null)}
-        onSubmit={async (newQuantity) => {
+        onSubmit={async (values) => {
           if (!adjusting) return;
-          await adjustStock(adjusting.warehouseUid, adjusting.productUid, newQuantity);
-          setReloadKey((k) => k + 1);
+          try {
+            await adjustStock(adjusting.warehouseUid, adjusting.productUid, values);
+          } finally {
+            // Reload either way: a refusal such as "Quantity unchanged." usually means this row was stale.
+            setReloadKey((k) => k + 1);
+          }
         }}
       />
     </Container>

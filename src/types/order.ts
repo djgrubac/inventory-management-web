@@ -1,6 +1,8 @@
 export const OrderType = {
   Incoming: 1,
   Outgoing: 2,
+  // Moves stock from the order's warehouse to its destination warehouse.
+  Transfer: 3,
 } as const;
 export type OrderType = (typeof OrderType)[keyof typeof OrderType];
 
@@ -23,6 +25,11 @@ export interface Order {
   status: OrderStatus;
   type: OrderType;
   warehouseUid: string;
+  // From the order itself: the user may not be able to read both sides of a transfer.
+  warehouseName: string;
+  // Transfers only; null for incoming and outgoing orders.
+  destinationWarehouseUid: string | null;
+  destinationWarehouseName: string | null;
   items: OrderItem[];
   created: string;
 }
@@ -44,7 +51,8 @@ export interface OrderApiItem {
   uid: string;
   status: OrderStatus;
   type: OrderType;
-  warehouse: { uid: string };
+  warehouse: { uid: string; name: string };
+  destinationWarehouse: { uid: string; name: string } | null;
   items: { product: { uid: string; name: string }; quantity: number; unitPrice: number }[];
   created: string;
 }
