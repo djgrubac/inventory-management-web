@@ -61,7 +61,12 @@ export function ProductPicker({ value, onChange, categoryUid, label = 'Product',
     <Autocomplete
       open={open}
       onOpen={() => setOpen(true)}
-      onClose={() => setOpen(false)}
+      onClose={() => {
+        setOpen(false);
+        // Next time it opens, wait for fresh results (the category may have changed)
+        // rather than offering the last list for a moment.
+        setResults([]);
+      }}
       options={options}
       value={value}
       onChange={(_, product) => onChange(product)}

@@ -29,7 +29,8 @@ export function Products() {
   const { canEditCatalog, canDeleteProducts } = useCurrentUser();
 
   const [search, setSearch] = useState('');
-  const debouncedSearch = useDebouncedValue(search);
+  // Trimmed, so a trailing space doesn't count as a new search.
+  const debouncedSearch = useDebouncedValue(search.trim());
   const [categoryFilter, setCategoryFilter] = useState('');
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -53,7 +54,7 @@ export function Products() {
     setLoading(true);
     setError(null);
     fetchProducts({
-      search: debouncedSearch.trim() || undefined,
+      search: debouncedSearch || undefined,
       categoryUid: categoryFilter || undefined,
       pageNumber: page + 1,
       pageSize: rowsPerPage,
