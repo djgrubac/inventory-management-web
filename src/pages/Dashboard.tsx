@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Grid from '@mui/material/Grid';
@@ -18,30 +18,38 @@ import PendingActionsIcon from '@mui/icons-material/PendingActions';
 import { StatCard } from '../components/molecules/StatCard';
 import { PriceLabel } from '../components/atoms/PriceLabel';
 import { useInventoryData } from '../context/InventoryDataContext';
-import { getStockLevel } from '../types/product';
+import { LOW_STOCK_THRESHOLD } from '../types/product';
 import { OrderStatus, type Order } from '../types/order';
 import { isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeColor, orderTypeLabel, orderWarehouseLabel } from '../lib/orderLabels';
 
 export function Dashboard() {
   const navigate = useNavigate();
-  const { products, warehouses, fetchOrders } = useInventoryData();
+  const { warehouses, fetchOrders, fetchProducts } = useInventoryData();
+  const [productCount, setProductCount] = useState<number | null>(null);
+  const [lowStockCount, setLowStockCount] = useState<number | null>(null);
   const [pendingOrdersCount, setPendingOrdersCount] = useState<number | null>(null);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
 
-  const lowStockCount = useMemo(() => products.filter((p) => getStockLevel(p.stockQuantity) !== 'in-stock').length, [products]);
-
-  // Orders are paged on the server: the pending count comes from totalCount
-  // of a 1-row page, and the API already returns newest orders first.
+  // Products and orders are paged on the server: each count is the totalCount of
+  // a 1-row page, and the API already returns newest orders first. "Needs attention"
+  // is the same rule as getStockLevel: out of stock or at most LOW_STOCK_THRESHOLD.
   useEffect(() => {
-    Promise.all([fetchOrders({ status: OrderStatus.Pending, pageSize: 1 }), fetchOrders({ pageSize: 5 })])
-      .then(([pending, recent]) => {
+    Promise.all([
+      fetchProducts({ pageSize: 1 }),
+      fetchProducts({ maxStockQuantity: LOW_STOCK_THRESHOLD, pageSize: 1 }),
+      fetchOrders({ status: OrderStatus.Pending, pageSize: 1 }),
+      fetchOrders({ pageSize: 5 }),
+    ])
+      .then(([allProducts, lowStock, pending, recent]) => {
+        setProductCount(allProducts.totalCount);
+        setLowStockCount(lowStock.totalCount);
         setPendingOrdersCount(pending.totalCount);
         setRecentOrders(recent.orders);
       })
       .catch((err) => {
         console.error(err);
       });
-  }, [fetchOrders]);
+  }, [fetchOrders, fetchProducts]);
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -50,10 +58,10 @@ export function Dashboard() {
       </Typography>
       <Grid container spacing={2} sx={{ mt: 1, mb: 4 }}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard label="Total products" value={products.length} icon={<Inventory2Icon color="primary" fontSize="large" />} />
+          <StatCard label="Total products" value={productCount ?? '-'} icon={<Inventory2Icon color="primary" fontSize="large" />} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <StatCard label="Needs attention" value={lowStockCount} icon={<WarningAmberIcon color="warning" fontSize="large" />} />
+          <StatCard label="Needs attention" value={lowStockCount ?? '-'} icon={<WarningAmberIcon color="warning" fontSize="large" />} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard label="Warehouses" value={warehouses.length} icon={<WarehouseIcon color="action" fontSize="large" />} />

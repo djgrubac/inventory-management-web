@@ -45,7 +45,7 @@ export function ItemCard() {
   const { productUid = '' } = useParams<{ productUid: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { products, warehouses, fetchStockMovements } = useInventoryData();
+  const { warehouses, fetchStockMovements } = useInventoryData();
 
   // Fixed for the life of the page, so the default range doesn't move at midnight.
   const [today] = useState(todayLocal);
@@ -165,7 +165,7 @@ export function ItemCard() {
     else navigate(-1);
   };
 
-  const productName = result?.productName || products.find((p) => p.uid === productUid)?.name || '';
+  const productName = result?.productName ?? '';
   const showWarehouse = !warehouseUid;
   const columnCount = showWarehouse ? 8 : 7;
   const shown = rangeInvalid ? null : result;
