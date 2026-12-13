@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
@@ -17,13 +17,15 @@ import { ProductTable } from '../components/organisms/ProductTable';
 import { ProductFormDialog } from '../components/organisms/ProductFormDialog';
 import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
-import { useClientPagination } from '../hooks/usePagination';
+import { usePagination, useResetPageOnChange } from '../hooks/usePagination';
 import { itemCardPath } from '../lib/itemCard';
-import type { Product } from '../types/product';
+import type { Product, ProductPage } from '../types/product';
+
+const EMPTY_PAGE: ProductPage = { products: [], totalCount: 0 };
 
 export function Products() {
   const navigate = useNavigate();
-  const { products, categories, addProduct, updateProduct, deleteProduct } = useInventoryData();
+  const { categories, fetchProducts, addProduct, updateProduct, deleteProduct } = useInventoryData();
   const { canEditCatalog, canDeleteProducts } = useCurrentUser();
 
   const [search, setSearch] = useState('');
@@ -36,16 +38,52 @@ export function Products() {
   // Why the last delete was refused, e.g. the product has stock history.
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const filtered = useMemo(() => {
-    const term = debouncedSearch.trim().toLowerCase();
-    return products.filter((p) => {
-      const matchesSearch = !term || p.name.toLowerCase().includes(term) || (p.description ?? '').toLowerCase().includes(term);
-      const matchesCategory = !categoryFilter || p.categoryUid === categoryFilter;
-      return matchesSearch && matchesCategory;
-    });
-  }, [products, debouncedSearch, categoryFilter]);
+  const { page, rowsPerPage, setPage, setRowsPerPage, resetPage } = usePagination();
+  // A new search starts on the first page, once the typing has settled.
+  useResetPageOnChange(debouncedSearch, resetPage);
 
-  const { page, rowsPerPage, pageItems, setPage, setRowsPerPage, resetPage } = useClientPagination(filtered);
+  const [result, setResult] = useState<ProductPage>(EMPTY_PAGE);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Bumped after a create, edit or delete so the current page is fetched again.
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let ignore = false;
+    setLoading(true);
+    setError(null);
+    fetchProducts({
+      search: debouncedSearch.trim() || undefined,
+      categoryUid: categoryFilter || undefined,
+      pageNumber: page + 1,
+      pageSize: rowsPerPage,
+    })
+      .then((data) => {
+        if (ignore) return;
+        // A delete can empty the last page: show the one before it instead.
+        if (data.products.length === 0 && page > 0) {
+          setPage(page - 1);
+          return;
+        }
+        setResult(data);
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!ignore) {
+          setResult(EMPTY_PAGE);
+          setError(err instanceof Error ? err.message : 'Failed to load products.');
+        }
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [fetchProducts, debouncedSearch, categoryFilter, page, rowsPerPage, reloadKey, setPage]);
+
+  const reload = () => setReloadKey((k) => k + 1);
 
   const openCreate = () => {
     setEditing(null);
@@ -72,10 +110,7 @@ export function Products() {
         <TextField
           placeholder="Search by name or description"
           value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            resetPage();
-          }}
+          onChange={(e) => setSearch(e.target.value)}
           size="small"
           sx={{ width: 320, maxWidth: '100%' }}
           slotProps={{
@@ -101,6 +136,12 @@ export function Products() {
         </TextField>
       </Stack>
 
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
+
       {deleteError && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setDeleteError(null)}>
           {deleteError}
@@ -108,14 +149,15 @@ export function Products() {
       )}
 
       <ProductTable
-        products={pageItems}
+        products={result.products}
+        loading={loading}
         categories={categories}
         onEdit={canEditCatalog ? openEdit : undefined}
         onDelete={canDeleteProducts ? setDeleting : undefined}
         onOpenCard={(p) => navigate(itemCardPath(p.uid))}
         footer={
           <TablePaginationBar
-            count={filtered.length}
+            count={result.totalCount}
             page={page}
             rowsPerPage={rowsPerPage}
             onPageChange={setPage}
@@ -129,7 +171,11 @@ export function Products() {
         product={editing}
         categories={categories}
         onClose={() => setDialogOpen(false)}
-        onSubmit={(values) => (editing ? updateProduct(editing.uid, values) : addProduct(values))}
+        onSubmit={async (values) => {
+          if (editing) await updateProduct(editing.uid, values);
+          else await addProduct(values);
+          reload();
+        }}
       />
 
       <ConfirmDialog
@@ -145,6 +191,7 @@ export function Products() {
           setDeleteError(null);
           try {
             await deleteProduct(product.uid);
+            reload();
           } catch (err) {
             console.error(err);
             setDeleteError(err instanceof Error ? err.message : 'Failed to delete the product.');

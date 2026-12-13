@@ -12,6 +12,17 @@ export function usePagination(initialRowsPerPage = 10) {
   return { page, rowsPerPage, setPage, setRowsPerPage, resetPage: () => setPage(0) };
 }
 
+// Goes back to the first page when `key` changes (a debounced search, say). It runs
+// during render, not in an effect, so the new key and page 0 reach the fetch effect
+// together: one request instead of one for the old page and one for the first.
+export function useResetPageOnChange(key: unknown, resetPage: () => void) {
+  const [lastKey, setLastKey] = useState(key);
+  if (!Object.is(lastKey, key)) {
+    setLastKey(key);
+    resetPage();
+  }
+}
+
 // For lists that are already fully loaded in memory. The page is clamped so
 // deleting the last row of the last page doesn't leave an empty, out-of-range page.
 export function useClientPagination<T>(items: T[], initialRowsPerPage = 10) {
