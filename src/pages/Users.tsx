@@ -24,7 +24,7 @@ import { UserAccessDialog } from '../components/organisms/UserAccessDialog';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { useApiFetch } from '../hooks/useApiFetch';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
-import { usePagination } from '../hooks/usePagination';
+import { usePagination, useResetPageOnChange } from '../hooks/usePagination';
 import { apiError, toQueryString } from '../lib/api';
 import { roleColor, warehousesSummary } from '../lib/userLabels';
 import type { User, UserAccessResult, UserAccessValues, UsersApiResponse } from '../types/user';
@@ -44,6 +44,8 @@ export function Users() {
   const debouncedSearch = useDebouncedValue(search.trim());
   const [newOnly, setNewOnly] = useState(false);
   const { page, rowsPerPage, setPage, setRowsPerPage, resetPage } = usePagination();
+  // A new search starts on the first page, once the typing has settled.
+  useResetPageOnChange(debouncedSearch, resetPage);
 
   const [users, setUsers] = useState<User[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -123,10 +125,7 @@ export function Users() {
           label="Search email or name"
           size="small"
           value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            resetPage();
-          }}
+          onChange={(e) => setSearch(e.target.value)}
           sx={{ minWidth: 280 }}
         />
         <FormControlLabel
