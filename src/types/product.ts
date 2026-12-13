@@ -9,6 +9,30 @@ export interface Product {
   description: string | null;
 }
 
+// Products are paged on the server; any filter left out means "all".
+export interface ProductQuery {
+  // Part of the name or description.
+  search?: string;
+  categoryUid?: string;
+  // Only products whose stock total is at or below this.
+  maxStockQuantity?: number;
+  pageNumber?: number;
+  pageSize?: number;
+}
+
+export interface ProductPage {
+  products: Product[];
+  totalCount: number;
+}
+
+export interface ProductsApiResponse {
+  products: Product[];
+  pageNumber: number;
+  pageSize: number;
+  totalPages: number;
+  totalCount: number;
+}
+
 // Stock isn't part of the product: it changes only through orders and adjustments.
 export interface ProductFormValues {
   name: string;

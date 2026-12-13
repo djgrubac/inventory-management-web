@@ -3,7 +3,7 @@ import { useApiFetch } from '../hooks/useApiFetch';
 import { apiError, toQueryString } from '../lib/api';
 import type { Category } from '../types/category';
 import type { Warehouse, WarehouseFormValues } from '../types/warehouse';
-import type { Product, ProductFormValues } from '../types/product';
+import type { Product, ProductFormValues, ProductPage, ProductQuery, ProductsApiResponse } from '../types/product';
 import type { StockPage, StockQuery, StocksApiResponse } from '../types/stock';
 import type { StockAdjustValues, StockMovementPage, StockMovementQuery, StockMovementsApiResponse } from '../types/stockMovement';
 import { OrderStatus, type Order, type OrderApiItem, type OrderPage, type OrderQuery, type OrdersApiResponse, type OrderType } from '../types/order';
@@ -42,6 +42,8 @@ interface InventoryDataContextValue {
 
   // Loads the product list again, for fresh stock totals.
   refreshProducts: () => Promise<void>;
+  // One page of products, filtered on the server.
+  fetchProducts: (query: ProductQuery) => Promise<ProductPage>;
   addProduct: (values: ProductFormValues) => Promise<void>;
   updateProduct: (uid: string, values: ProductFormValues) => Promise<void>;
   deleteProduct: (uid: string) => Promise<void>;
@@ -216,6 +218,17 @@ useEffect(()=> {
   setWarehouses((prev) => prev.map((w) => (w.uid === uid ? { ...w, ...values } : w)));
 };
 
+  const fetchProducts = useCallback(async (query: ProductQuery): Promise<ProductPage> => {
+    const response = await apiFetch(`/api/products?${toQueryString(query)}`);
+
+    if (!response.ok) {
+      throw await apiError(response, 'load products');
+    }
+
+    const data: ProductsApiResponse = await response.json();
+    return { products: data.products, totalCount: data.totalCount };
+  }, [apiFetch]);
+
   const fetchStocks = useCallback(async (query: StockQuery): Promise<StockPage> => {
     const response = await apiFetch(`/api/stocks?${toQueryString(query)}`);
 
@@ -359,6 +372,7 @@ useEffect(()=> {
       products,
       addCategory,
       refreshProducts,
+      fetchProducts,
       addProduct,
       updateProduct,
       deleteProduct,
