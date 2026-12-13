@@ -3,16 +3,16 @@ import { useApiFetch } from '../hooks/useApiFetch';
 import { apiError, toQueryString } from '../lib/api';
 import type { Category } from '../types/category';
 import type { Warehouse, WarehouseFormValues } from '../types/warehouse';
-import type { Product, ProductFormValues, ProductPage, ProductQuery, ProductsApiResponse } from '../types/product';
+import type { ProductFormValues, ProductPage, ProductQuery, ProductsApiResponse } from '../types/product';
 import type { StockPage, StockQuery, StocksApiResponse } from '../types/stock';
 import type { StockAdjustValues, StockMovementPage, StockMovementQuery, StockMovementsApiResponse } from '../types/stockMovement';
-import { OrderStatus, type Order, type OrderApiItem, type OrderPage, type OrderQuery, type OrdersApiResponse, type OrderType } from '../types/order';
+import { type OrderStatus, type Order, type OrderApiItem, type OrderPage, type OrderQuery, type OrdersApiResponse, type OrderType } from '../types/order';
 
-// All HTTP calls to the API live in this file. Categories, warehouses and
-// products are loaded once on mount and kept in state (other screens need the
-// full lists for lookups and pickers). Stocks and orders are paged on the
+// All HTTP calls to the API live in this file. Categories and warehouses are
+// small, so they're loaded once on mount and kept in state (most screens need
+// them for lookups and pickers). Products, stocks and orders are paged on the
 // server (there can be thousands), so pages fetch them on demand through
-// fetchStocks/fetchOrders/fetchOrder instead.
+// fetchProducts/fetchStocks/fetchOrders/fetchOrder instead.
 
 function toOrder(item: OrderApiItem): Order {
   return {
@@ -36,12 +36,9 @@ function toOrder(item: OrderApiItem): Order {
 interface InventoryDataContextValue {
   categories: Category[];
   warehouses: Warehouse[];
-  products: Product[];
 
   addCategory: (caption: string) => Promise<void>;
 
-  // Loads the product list again, for fresh stock totals.
-  refreshProducts: () => Promise<void>;
   // One page of products, filtered on the server.
   fetchProducts: (query: ProductQuery) => Promise<ProductPage>;
   addProduct: (values: ProductFormValues) => Promise<void>;
@@ -70,33 +67,7 @@ const InventoryDataContext = createContext<InventoryDataContextValue | null>(nul
 export function InventoryDataProvider({ children }: { children: ReactNode }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const apiFetch = useApiFetch();
-
-  const refreshProducts = useCallback(async () => {
-    const response = await apiFetch(`/api/products`);
-
-    if (!response.ok) {
-      throw await apiError(response, 'load products');
-    }
-
-    const data: Product[] = await response.json();
-    setProducts(data);
-  }, [apiFetch]);
-
-  useEffect(() => {
-    refreshProducts().catch((err) => {
-      console.error(err);
-    });
-  }, [refreshProducts]);
-
-  // Stock totals live on the products, so reload them after anything that moves stock.
-  // The action itself already succeeded, so a failed reload is only logged.
-  const refreshProductsQuietly = () => {
-    refreshProducts().catch((err) => {
-      console.error(err);
-    });
-  };
 
   const addProduct = async (values: ProductFormValues) => {
   const response = await apiFetch(`/api/products`, {
@@ -108,10 +79,6 @@ export function InventoryDataProvider({ children }: { children: ReactNode }) {
   if (!response.ok) {
     throw await apiError(response, 'add product');
   }
-
-  const data = await response.json();
-  // A new product has no stock anywhere yet.
-  setProducts((prev) => [...prev, { ...values, uid: data.uid, stockQuantity: 0 }]);
 };
 
 const updateProduct = async (uid: string, values: ProductFormValues) => {
@@ -124,8 +91,6 @@ const updateProduct = async (uid: string, values: ProductFormValues) => {
   if (!response.ok) {
   throw await apiError(response, 'update product');
 }
-
-setProducts((prev) => prev.map((p) => (p.uid === uid ? { ...p, ...values } : p)));
 }
 
 const deleteProduct = async (uid: string) => {
@@ -137,8 +102,6 @@ const deleteProduct = async (uid: string) => {
   if (!response.ok) {
     throw await apiError(response, 'delete product');
   }
-
-  setProducts((prev) => prev.filter((p) => p.uid !== uid));
 };
 
 useEffect(()=> {
@@ -266,8 +229,6 @@ useEffect(()=> {
     if (!response.ok) {
       throw await apiError(response, 'adjust stock');
     }
-
-    refreshProductsQuietly();
   };
 
   const fetchStockMovements = useCallback(async (query: StockMovementQuery): Promise<StockMovementPage> => {
@@ -349,8 +310,8 @@ useEffect(()=> {
     }
   };
 
-  // Completing an order moves stock on the server; the Stock page fetches
-  // fresh data whenever it's opened, and product totals are reloaded here.
+  // Completing an order moves stock on the server; pages that show stock or
+  // product totals fetch fresh data whenever they're opened.
   const changeOrderStatus = async (orderUid: string, newStatus: OrderStatus) => {
     const response = await apiFetch(`/api/orders/${orderUid}/status`, {
       method: 'PATCH',
@@ -361,17 +322,13 @@ useEffect(()=> {
     if (!response.ok) {
       throw await apiError(response, 'change order status');
     }
-
-    if (newStatus === OrderStatus.Completed) refreshProductsQuietly();
   };
 
   const value = useMemo<InventoryDataContextValue>(
     () => ({
       categories,
       warehouses,
-      products,
       addCategory,
-      refreshProducts,
       fetchProducts,
       addProduct,
       updateProduct,
@@ -389,7 +346,7 @@ useEffect(()=> {
       changeOrderStatus,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [categories, warehouses, products],
+    [categories, warehouses],
   );
 
   return <InventoryDataContext.Provider value={value}>{children}</InventoryDataContext.Provider>;
