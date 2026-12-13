@@ -5,7 +5,6 @@ import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import Autocomplete from '@mui/material/Autocomplete';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -24,6 +23,7 @@ import { useInventoryData } from '../context/InventoryDataContext';
 import { useCurrentUser } from '../context/CurrentUserContext';
 import { PriceLabel } from '../components/atoms/PriceLabel';
 import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
+import { ProductPicker } from '../components/organisms/ProductPicker';
 import { OrderStatus, OrderType, type Order } from '../types/order';
 import type { Product } from '../types/product';
 import { isOrderEditable, isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeLabel } from '../lib/orderLabels';
@@ -33,7 +33,7 @@ type PendingStatusChange = typeof OrderStatus.Completed | typeof OrderStatus.Can
 export function OrderDetail() {
   const { uid = '' } = useParams<{ uid: string }>();
   const navigate = useNavigate();
-  const { products, warehouses, fetchOrder, addOrderItem, removeOrderItem, changeOrderStatus } = useInventoryData();
+  const { warehouses, fetchOrder, addOrderItem, removeOrderItem, changeOrderStatus } = useInventoryData();
   const { canWriteOrder } = useCurrentUser();
 
   // undefined = still loading, null = not found
@@ -225,16 +225,7 @@ export function OrderDetail() {
 
       {editable && (
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-          <Autocomplete
-            options={products}
-            getOptionLabel={(p) => p.name}
-            isOptionEqualToValue={(a, b) => a.uid === b.uid}
-            value={newProduct}
-            onChange={(_, p) => setNewProduct(p)}
-            size="small"
-            sx={{ minWidth: 320 }}
-            renderInput={(params) => <TextField {...params} label="Product" />}
-          />
+          <ProductPicker value={newProduct} onChange={setNewProduct} label="Product" sx={{ minWidth: 320 }} />
           <TextField
             label="Quantity"
             type="number"

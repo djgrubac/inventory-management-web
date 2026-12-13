@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
-import Autocomplete from '@mui/material/Autocomplete';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -22,6 +21,7 @@ import { useInventoryData } from '../context/InventoryDataContext';
 import { useCurrentUser } from '../context/CurrentUserContext';
 import { StockStatusChip } from '../components/atoms/StockStatusChip';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
+import { ProductPicker } from '../components/organisms/ProductPicker';
 import { StockAdjustDialog } from '../components/organisms/StockAdjustDialog';
 import { usePagination } from '../hooks/usePagination';
 import { itemCardPath } from '../lib/itemCard';
@@ -32,7 +32,7 @@ const EMPTY_PAGE: StockPageResult = { stocks: [], totalCount: 0 };
 
 export function StockPage() {
   const navigate = useNavigate();
-  const { products, warehouses, categories, fetchStocks, adjustStock } = useInventoryData();
+  const { warehouses, categories, fetchStocks, adjustStock } = useInventoryData();
   const { canWrite } = useCurrentUser();
 
   const [warehouseFilter, setWarehouseFilter] = useState('');
@@ -46,11 +46,6 @@ export function StockPage() {
   const [error, setError] = useState<string | null>(null);
   // Bumped after an adjustment so the current page is fetched again.
   const [reloadKey, setReloadKey] = useState(0);
-
-  const productOptions = useMemo(
-    () => (categoryFilter ? products.filter((p) => p.categoryUid === categoryFilter) : products),
-    [products, categoryFilter],
-  );
 
   const productUid = productFilter?.uid;
 
@@ -131,18 +126,16 @@ export function StockPage() {
             </MenuItem>
           ))}
         </TextField>
-        <Autocomplete
-          options={productOptions}
-          getOptionLabel={(p) => p.name}
-          isOptionEqualToValue={(a, b) => a.uid === b.uid}
+        <ProductPicker
           value={productFilter}
-          onChange={(_, p) => {
+          onChange={(p) => {
             setProductFilter(p);
             resetPage();
           }}
-          size="small"
+          categoryUid={categoryFilter || undefined}
+          label="Product"
+          placeholder="All products"
           sx={{ minWidth: 260 }}
-          renderInput={(params) => <TextField {...params} label="Product" placeholder="All products" />}
         />
       </Stack>
 
