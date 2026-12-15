@@ -27,11 +27,19 @@ export function OpenOrdersCard({ figures }: OpenOrdersCardProps) {
         </Typography>
         <Stack direction="row" divider={<Divider orientation="vertical" flexItem />} spacing={2}>
           {figures.map((figure) => (
-            <Link key={figure.label} component={RouterLink} to={figure.to} underline="hover" color="inherit">
+            // Equal shares, centred: the row reads evenly from edge to edge.
+            <Link
+              key={figure.label}
+              component={RouterLink}
+              to={figure.to}
+              underline="hover"
+              color="inherit"
+              sx={{ flex: 1, textAlign: 'center' }}
+            >
               <Typography variant="h5" sx={{ fontWeight: 600 }}>
                 {figure.count ?? '-'}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                 {figure.label}
               </Typography>
             </Link>
