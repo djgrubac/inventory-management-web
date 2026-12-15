@@ -228,7 +228,14 @@ export function Dashboard() {
         <Grid container spacing={4}>
           <Grid size={{ xs: 12, md: 7 }}>
             <Section title="Value by warehouse" state={stockSummary}>
-              {(rows) => <WarehouseValueChart rows={rows} />}
+              {(rows) =>
+                // One readable warehouse makes a one-bar chart; the Stock value card already says it.
+                rows.length === 1 ? (
+                  <Typography color="text.secondary">All your stock is in {rows[0].warehouseName}.</Typography>
+                ) : (
+                  <WarehouseValueChart rows={rows} />
+                )
+              }
             </Section>
           </Grid>
           <Grid size={{ xs: 12, md: 5 }}>{movementsSection}</Grid>

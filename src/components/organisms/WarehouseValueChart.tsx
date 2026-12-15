@@ -24,6 +24,8 @@ export function WarehouseValueChart({ rows }: WarehouseValueChartProps) {
   // since the value label after the longest bar takes a bigger share of a narrow plot.
   const narrow = useMediaQuery(theme.breakpoints.down('sm'));
   const ranked = [...rows].sort((a, b) => b.value - a.value);
+  // Rows are keyed by uid: names are optional and not unique, and a band axis merges equal keys.
+  const nameByUid = new Map(ranked.map((r) => [r.warehouseUid, r.warehouseName || 'Unnamed warehouse']));
 
   if (ranked.length === 0) {
     return (
@@ -36,11 +38,19 @@ export function WarehouseValueChart({ rows }: WarehouseValueChartProps) {
   return (
     <Paper variant="outlined" sx={{ px: 1, py: 1 }}>
       <BarChart
-        dataset={ranked.map((r) => ({ name: r.warehouseName, value: r.value, quantity: r.quantity }))}
+        dataset={ranked.map((r) => ({ uid: r.warehouseUid, value: r.value }))}
         layout="horizontal"
         height={ranked.length * ROW_HEIGHT + 40}
         margin={{ left: 8, right: 16, top: 8, bottom: 8 }}
-        yAxis={[{ scaleType: 'band', dataKey: 'name', width: narrow ? 120 : 220, tickLabelStyle: { fontSize: 12 } }]}
+        yAxis={[
+          {
+            scaleType: 'band',
+            dataKey: 'uid',
+            valueFormatter: (uid: string) => nameByUid.get(uid) ?? '',
+            width: narrow ? 120 : 220,
+            tickLabelStyle: { fontSize: 12 },
+          },
+        ]}
         // Headroom past the longest bar so its outside value label is not clipped.
         xAxis={[{ position: 'none', min: 0, max: ranked[0].value * (narrow ? 1.4 : 1.18) || 1 }]}
         series={[
