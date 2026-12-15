@@ -32,6 +32,7 @@ export const ADJUST_NOTE_MAX_LENGTH = 500;
 export interface StockMovement {
   uid: string;
   occurredAt: string;
+  product: { uid: string; name: string };
   warehouse: { uid: string; name: string };
   type: StockMovementType;
   // Signed: positive in, negative out. Never 0.
@@ -55,6 +56,15 @@ export interface StockMovementQuery {
   to?: string;
   type?: StockMovementType;
   pageNumber?: number;
+  pageSize?: number;
+}
+
+// The dashboard's feed: every product's latest movements, newest first. The API sends no
+// running balance without a product.
+export type RecentMovement = Omit<StockMovement, 'runningBalance'>;
+
+export interface RecentMovementQuery {
+  warehouseUid?: string;
   pageSize?: number;
 }
 

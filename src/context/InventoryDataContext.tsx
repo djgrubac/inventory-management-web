@@ -4,8 +4,15 @@ import { apiError, toQueryString } from '../lib/api';
 import type { Category } from '../types/category';
 import type { Warehouse, WarehouseFormValues } from '../types/warehouse';
 import type { ProductFormValues, ProductPage, ProductQuery, ProductsApiResponse } from '../types/product';
-import type { StockPage, StockQuery, StocksApiResponse } from '../types/stock';
-import type { StockAdjustValues, StockMovementPage, StockMovementQuery, StockMovementsApiResponse } from '../types/stockMovement';
+import type { StockPage, StockQuery, StocksApiResponse, StockSummaryApiItem, WarehouseStockSummary } from '../types/stock';
+import type {
+  RecentMovement,
+  RecentMovementQuery,
+  StockAdjustValues,
+  StockMovementPage,
+  StockMovementQuery,
+  StockMovementsApiResponse,
+} from '../types/stockMovement';
 import { type OrderStatus, type Order, type OrderApiItem, type OrderPage, type OrderQuery, type OrdersApiResponse, type OrderType } from '../types/order';
 
 // All HTTP calls to the API live in this file. Categories and warehouses are
@@ -52,6 +59,10 @@ interface InventoryDataContextValue {
   adjustStock: (warehouseUid: string, productUid: string, values: StockAdjustValues) => Promise<void>;
   // The item card: one product's movements with a running balance.
   fetchStockMovements: (query: StockMovementQuery) => Promise<StockMovementPage>;
+  // The dashboard: quantity and value per readable warehouse, or only the given one.
+  fetchStockSummary: (warehouseUid?: string) => Promise<WarehouseStockSummary[]>;
+  // The dashboard: every product's latest movements, newest first.
+  fetchRecentMovements: (query: RecentMovementQuery) => Promise<RecentMovement[]>;
 
   fetchOrders: (query: OrderQuery) => Promise<OrderPage>;
   fetchOrder: (uid: string) => Promise<Order | null>;
@@ -248,6 +259,33 @@ useEffect(()=> {
     };
   }, [apiFetch]);
 
+  const fetchStockSummary = useCallback(async (warehouseUid?: string): Promise<WarehouseStockSummary[]> => {
+    const response = await apiFetch(`/api/stocks/summary?${toQueryString({ warehouseUid })}`);
+
+    if (!response.ok) {
+      throw await apiError(response, 'load stock summary');
+    }
+
+    const data: StockSummaryApiItem[] = await response.json();
+    return data.map((item) => ({
+      warehouseUid: item.warehouse.uid,
+      warehouseName: item.warehouse.name,
+      quantity: item.quantity,
+      value: item.value,
+    }));
+  }, [apiFetch]);
+
+  const fetchRecentMovements = useCallback(async (query: RecentMovementQuery): Promise<RecentMovement[]> => {
+    const response = await apiFetch(`/api/stocks/movements?${toQueryString({ ...query, sort: 'newest' })}`);
+
+    if (!response.ok) {
+      throw await apiError(response, 'load recent movements');
+    }
+
+    const data: { movements: RecentMovement[] } = await response.json();
+    return data.movements;
+  }, [apiFetch]);
+
   // The fetch* functions only read from the API, so they keep a stable
   // identity and pages can safely list them as effect dependencies.
   const fetchOrders = useCallback(async (query: OrderQuery): Promise<OrderPage> => {
@@ -338,6 +376,8 @@ useEffect(()=> {
       fetchStocks,
       adjustStock,
       fetchStockMovements,
+      fetchStockSummary,
+      fetchRecentMovements,
       fetchOrders,
       fetchOrder,
       createOrder,
