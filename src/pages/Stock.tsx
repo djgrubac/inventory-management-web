@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
@@ -35,8 +35,13 @@ export function StockPage() {
   const { warehouses, categories, fetchStocks, adjustStock } = useInventoryData();
   const { canWrite } = useCurrentUser();
 
-  const [warehouseFilter, setWarehouseFilter] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
+  // Warehouse and category live in the URL so the dashboard can link to a filtered list.
+  // A warehouse the user can't read (or an unknown one) means all of them. The product
+  // stays local: the picker needs the whole product, not just its uid.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const warehouseParam = searchParams.get('warehouse') ?? '';
+  const warehouseFilter = warehouses.some((w) => w.uid === warehouseParam) ? warehouseParam : '';
+  const categoryFilter = searchParams.get('category') ?? '';
   const [productFilter, setProductFilter] = useState<Product | null>(null);
   const [adjusting, setAdjusting] = useState<Stock | null>(null);
 
@@ -48,6 +53,19 @@ export function StockPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const productUid = productFilter?.uid;
+
+  const updateFilter = (key: 'warehouse' | 'category', value: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+    resetPage();
+  };
 
   useEffect(() => {
     let ignore = false;
@@ -91,10 +109,7 @@ export function StockPage() {
           label="Warehouse"
           select
           value={warehouseFilter}
-          onChange={(e) => {
-            setWarehouseFilter(e.target.value);
-            resetPage();
-          }}
+          onChange={(e) => updateFilter('warehouse', e.target.value)}
           size="small"
           sx={{ minWidth: 200 }}
         >
@@ -111,10 +126,9 @@ export function StockPage() {
           value={categoryFilter}
           onChange={(e) => {
             const value = e.target.value;
-            setCategoryFilter(value);
             // Drop a selected product that isn't in the new category.
             if (productFilter && value && productFilter.categoryUid !== value) setProductFilter(null);
-            resetPage();
+            updateFilter('category', value);
           }}
           size="small"
           sx={{ minWidth: 200 }}
