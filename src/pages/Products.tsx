@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
@@ -8,6 +8,7 @@ import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import InputAdornment from '@mui/material/InputAdornment';
 import Alert from '@mui/material/Alert';
+import Chip from '@mui/material/Chip';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import { useInventoryData } from '../context/InventoryDataContext';
@@ -19,7 +20,7 @@ import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { usePagination, useResetPageOnChange } from '../hooks/usePagination';
 import { itemCardPath } from '../lib/itemCard';
-import type { Product, ProductPage } from '../types/product';
+import { LOW_STOCK_THRESHOLD, type Product, type ProductPage } from '../types/product';
 
 const EMPTY_PAGE: ProductPage = { products: [], totalCount: 0 };
 
@@ -31,7 +32,10 @@ export function Products() {
   const [search, setSearch] = useState('');
   // Trimmed, so a trailing space doesn't count as a new search.
   const debouncedSearch = useDebouncedValue(search.trim());
-  const [categoryFilter, setCategoryFilter] = useState('');
+  // Category and the low-stock filter live in the URL so the dashboard can link to them.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const categoryFilter = searchParams.get('category') ?? '';
+  const lowStock = searchParams.get('lowStock') === '1';
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -56,6 +60,7 @@ export function Products() {
     fetchProducts({
       search: debouncedSearch || undefined,
       categoryUid: categoryFilter || undefined,
+      maxStockQuantity: lowStock ? LOW_STOCK_THRESHOLD : undefined,
       pageNumber: page + 1,
       pageSize: rowsPerPage,
     })
@@ -82,9 +87,22 @@ export function Products() {
     return () => {
       ignore = true;
     };
-  }, [fetchProducts, debouncedSearch, categoryFilter, page, rowsPerPage, reloadKey, setPage]);
+  }, [fetchProducts, debouncedSearch, categoryFilter, lowStock, page, rowsPerPage, reloadKey, setPage]);
 
   const reload = () => setReloadKey((k) => k + 1);
+
+  const updateFilter = (key: 'category' | 'lowStock', value: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+    resetPage();
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -124,10 +142,7 @@ export function Products() {
             },
           }}
         />
-        <TextField label="Category" select value={categoryFilter} onChange={(e) => {
-            setCategoryFilter(e.target.value);
-            resetPage();
-          }} size="small" sx={{ minWidth: 200 }}>
+        <TextField label="Category" select value={categoryFilter} onChange={(e) => updateFilter('category', e.target.value)} size="small" sx={{ minWidth: 200 }}>
           <MenuItem value="">All categories</MenuItem>
           {categories.map((c) => (
             <MenuItem key={c.uid} value={c.uid}>
@@ -135,6 +150,14 @@ export function Products() {
             </MenuItem>
           ))}
         </TextField>
+        {lowStock && (
+          <Chip
+            label={`Low stock (≤ ${LOW_STOCK_THRESHOLD})`}
+            color="warning"
+            onDelete={() => updateFilter('lowStock', '')}
+            sx={{ alignSelf: 'center' }}
+          />
+        )}
       </Stack>
 
       {error && (

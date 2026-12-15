@@ -25,6 +25,20 @@ export interface StockApiItem {
   quantity: number;
 }
 
+// One warehouse's totals on the dashboard. Value is quantity times the current product price.
+export interface WarehouseStockSummary {
+  warehouseUid: string;
+  warehouseName: string;
+  quantity: number;
+  value: number;
+}
+
+export interface StockSummaryApiItem {
+  warehouse: { uid: string; name: string };
+  quantity: number;
+  value: number;
+}
+
 export interface StocksApiResponse {
   stocks: StockApiItem[];
   pageNumber: number;

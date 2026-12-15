@@ -45,3 +45,18 @@ export function localMidnightIso(date: string): string {
 export function formatLocalDate(date: string): string {
   return parse(date).toLocaleDateString();
 }
+
+const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+
+// "just now", "5 minutes ago", "3 hours ago", "yesterday"; a week or older shows the date.
+export function formatTimeAgo(iso: string, now: Date = new Date()): string {
+  const then = new Date(iso);
+  const minutes = Math.round((now.getTime() - then.getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return RELATIVE.format(-minutes, 'minute');
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return RELATIVE.format(-hours, 'hour');
+  const days = Math.round(hours / 24);
+  if (days < 7) return RELATIVE.format(-days, 'day');
+  return then.toLocaleDateString();
+}

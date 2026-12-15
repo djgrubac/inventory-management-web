@@ -25,7 +25,7 @@ import { NewOrderDialog } from '../components/organisms/NewOrderDialog';
 import { PriceLabel } from '../components/atoms/PriceLabel';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { usePagination } from '../hooks/usePagination';
-import { OrderType, type OrderPage } from '../types/order';
+import { OrderStatus, OrderType, type OrderPage } from '../types/order';
 import { isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeColor, orderTypeLabel, orderWarehouseLabel } from '../lib/orderLabels';
 
 type TabFilter = 'all' | OrderType;
@@ -39,13 +39,20 @@ export function Orders() {
   // New orders can only go to warehouses the user has Write on.
   const writableWarehouses = warehouses.filter((w) => canWrite(w.uid));
 
-  // Warehouse and type live in the URL so "Back to orders" from a detail page
-  // lands on the same list.
+  // Warehouse, type and status live in the URL so "Back to orders" from a detail page
+  // lands on the same list, and the dashboard can link to a filtered list.
+  // No warehouse (or one the user can't read) means every readable warehouse.
   const [searchParams, setSearchParams] = useSearchParams();
-  const warehouseUid = searchParams.get('warehouse') || warehouses[0]?.uid || '';
+  const warehouseParam = searchParams.get('warehouse') ?? '';
+  const warehouseUid = warehouses.some((w) => w.uid === warehouseParam) ? warehouseParam : '';
   const typeParam = Number(searchParams.get('type'));
   const tab: TabFilter =
     typeParam === OrderType.Incoming || typeParam === OrderType.Outgoing || typeParam === OrderType.Transfer ? typeParam : 'all';
+  const statusParam = Number(searchParams.get('status'));
+  const status: OrderStatus | '' =
+    statusParam === OrderStatus.Pending || statusParam === OrderStatus.Completed || statusParam === OrderStatus.Cancelled
+      ? statusParam
+      : '';
 
   const { page, rowsPerPage, setPage, setRowsPerPage, resetPage } = usePagination();
   const [result, setResult] = useState<OrderPage>(EMPTY_PAGE);
@@ -54,14 +61,13 @@ export function Orders() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
-    if (!warehouseUid) return;
-
     let ignore = false;
     setLoading(true);
     setError(null);
     fetchOrders({
-      warehouseUid,
+      warehouseUid: warehouseUid || undefined,
       type: tab === 'all' ? undefined : tab,
+      status: status || undefined,
       pageNumber: page + 1,
       pageSize: rowsPerPage,
     })
@@ -82,9 +88,9 @@ export function Orders() {
     return () => {
       ignore = true;
     };
-  }, [fetchOrders, warehouseUid, tab, page, rowsPerPage]);
+  }, [fetchOrders, warehouseUid, tab, status, page, rowsPerPage]);
 
-  const updateFilter = (key: 'warehouse' | 'type', value: string) => {
+  const updateFilter = (key: 'warehouse' | 'type' | 'status', value: string) => {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -112,14 +118,30 @@ export function Orders() {
         <TextField
           label="Warehouse"
           select
-          value={warehouses.length ? warehouseUid : ''}
+          value={warehouseUid}
           onChange={(e) => updateFilter('warehouse', e.target.value)}
           size="small"
           sx={{ minWidth: 220 }}
         >
+          <MenuItem value="">All warehouses</MenuItem>
           {warehouses.map((w) => (
             <MenuItem key={w.uid} value={w.uid}>
               {w.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          label="Status"
+          select
+          value={status}
+          onChange={(e) => updateFilter('status', String(e.target.value))}
+          size="small"
+          sx={{ minWidth: 160 }}
+        >
+          <MenuItem value="">All statuses</MenuItem>
+          {[OrderStatus.Pending, OrderStatus.Completed, OrderStatus.Cancelled].map((s) => (
+            <MenuItem key={s} value={s}>
+              {orderStatusLabel(s)}
             </MenuItem>
           ))}
         </TextField>
@@ -143,6 +165,7 @@ export function Orders() {
           <TableHead>
             <TableRow>
               <TableCell>Created</TableCell>
+              {!warehouseUid && <TableCell>Warehouse</TableCell>}
               <TableCell>Type</TableCell>
               <TableCell>Status</TableCell>
               <TableCell align="right">Items</TableCell>
@@ -153,10 +176,11 @@ export function Orders() {
             {result.orders.map((order) => (
               <TableRow key={order.uid} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/orders/${order.uid}`)}>
                 <TableCell>{new Date(order.created).toLocaleString()}</TableCell>
+                {!warehouseUid && <TableCell>{orderWarehouseLabel(order)}</TableCell>}
                 <TableCell>
                   <Chip label={orderTypeLabel(order.type)} color={orderTypeColor(order.type)} variant="outlined" size="small" />
                   {/* A warehouse's list includes transfers into it, so say which way it goes. */}
-                  {isTransfer(order) && (
+                  {isTransfer(order) && warehouseUid && (
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                       {orderWarehouseLabel(order)}
                     </Typography>
@@ -171,8 +195,8 @@ export function Orders() {
             ))}
             {!loading && !error && result.orders.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} align="center">
-                  <Typography color="text.secondary">No orders for this warehouse yet.</Typography>
+                <TableCell colSpan={warehouseUid ? 5 : 6} align="center">
+                  <Typography color="text.secondary">No orders match these filters.</Typography>
                 </TableCell>
               </TableRow>
             )}
