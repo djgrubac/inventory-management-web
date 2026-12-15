@@ -198,7 +198,7 @@ export function Dashboard() {
             icon={<PaidIcon color="primary" fontSize="large" />}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <StatCard
             label="Low stock"
             value={lowStockCount.data ?? '-'}
@@ -207,7 +207,7 @@ export function Dashboard() {
             icon={<WarningAmberIcon color="warning" fontSize="large" />}
           />
         </Grid>
-        <Grid size={{ xs: 12, md: 5 }}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <OpenOrdersCard
             figures={[
               { label: 'Incoming', count: openIncoming.data, to: openOrdersPath(OrderType.Incoming) },
@@ -227,7 +227,7 @@ export function Dashboard() {
       ) : (
         <Grid container spacing={4}>
           <Grid size={{ xs: 12, md: 7 }}>
-            <Section title="Value by warehouse" state={stockSummary}>
+            <Section title="Stock value by warehouse" state={stockSummary}>
               {(rows) =>
                 // One readable warehouse makes a one-bar chart; the Stock value card already says it.
                 rows.length === 1 ? (
