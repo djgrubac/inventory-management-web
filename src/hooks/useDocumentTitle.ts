@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 
-const APP_NAME = 'Inventory Management';
+import { APP_NAME } from '../lib/appName';
 
-// The browser tab says which page this is: "Orders · Inventory Management". Leave the
+// The browser tab says which page this is: "Orders · WMS". Leave the
 // title empty while the page is still loading what it is named after.
 export function useDocumentTitle(title: string) {
   useEffect(() => {

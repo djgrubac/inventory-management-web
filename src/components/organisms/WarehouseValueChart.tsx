@@ -42,7 +42,8 @@ export function WarehouseValueChart({ rows }: WarehouseValueChartProps) {
         dataset={ranked.map((r) => ({ uid: r.warehouseUid, value: r.value }))}
         layout="horizontal"
         height={ranked.length * ROW_HEIGHT + 40}
-        margin={{ left: 8, right: 16, top: 8, bottom: 8 }}
+        // The right margin holds the value label after the longest bar, however narrow the card.
+        margin={{ left: 8, right: 56, top: 8, bottom: 8 }}
         yAxis={[
           {
             scaleType: 'band',
@@ -58,7 +59,8 @@ export function WarehouseValueChart({ rows }: WarehouseValueChartProps) {
           {
             dataKey: 'value',
             label: 'Value at current price',
-            color: theme.palette.primary.main,
+            // The CSS variable, so the bars follow light and dark mode.
+            color: (theme.vars ?? theme).palette.primary.main,
             barLabel: (item) => (item.value == null ? null : compact.format(item.value)),
             barLabelPlacement: 'outside',
             valueFormatter: (value, { dataIndex }) =>

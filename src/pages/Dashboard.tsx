@@ -18,6 +18,7 @@ import TableRow from '@mui/material/TableRow';
 import Paper from '@mui/material/Paper';
 import PaidIcon from '@mui/icons-material/Paid';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import { ClickableRow, RowLink } from '../components/molecules/ClickableRow';
 import { StatCard } from '../components/molecules/StatCard';
 import { OpenOrdersCard } from '../components/molecules/OpenOrdersCard';
 import { PriceLabel } from '../components/atoms/PriceLabel';
@@ -89,11 +90,10 @@ function RecentOrdersTable({ orders, showWarehouse }: { orders: Order[]; showWar
         </TableHead>
         <TableBody>
           {orders.map((order) => (
-            <TableRow key={order.uid} hover>
+            // A click anywhere on the row opens the order; the date is the row's link for the keyboard.
+            <ClickableRow key={order.uid} to={`/orders/${order.uid}`}>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                <Link component={RouterLink} to={`/orders/${order.uid}`} underline="hover">
-                  {formatDateTime(order.created)}
-                </Link>
+                <RowLink to={`/orders/${order.uid}`}>{formatDateTime(order.created)}</RowLink>
               </TableCell>
               {showWarehouse && <TableCell>{orderWarehouseLabel(order)}</TableCell>}
               <TableCell>
@@ -103,7 +103,7 @@ function RecentOrdersTable({ orders, showWarehouse }: { orders: Order[]; showWar
                 <OrderStatusBadge status={order.status} />
               </TableCell>
               <TableCell align="right">{isTransfer(order) ? '—' : <PriceLabel value={orderTotal(order)} />}</TableCell>
-            </TableRow>
+            </ClickableRow>
           ))}
           {orders.length === 0 && (
             <TableRow>
