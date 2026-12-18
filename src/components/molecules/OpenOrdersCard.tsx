@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Link from '@mui/material/Link';
 import Divider from '@mui/material/Divider';
+import { formatQuantity } from '../../lib/numbers';
 
 export interface OpenOrdersFigure {
   label: string;
@@ -37,7 +38,7 @@ export function OpenOrdersCard({ figures }: OpenOrdersCardProps) {
               sx={{ flex: 1, textAlign: 'center' }}
             >
               <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                {figure.count ?? '-'}
+                {figure.count == null ? '-' : formatQuantity(figure.count)}
               </Typography>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                 {figure.label}

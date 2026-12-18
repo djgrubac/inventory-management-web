@@ -1,16 +1,10 @@
-import Chip from '@mui/material/Chip';
 import type { StockLevel } from '../../types/product';
+import { StatusBadge, type BadgeTone } from './StatusBadge';
 
-const LABELS: Record<StockLevel, string> = {
-  'in-stock': 'In stock',
-  'low-stock': 'Low stock',
-  'out-of-stock': 'Out of stock',
-};
-
-const COLORS: Record<StockLevel, 'success' | 'warning' | 'error'> = {
-  'in-stock': 'success',
-  'low-stock': 'warning',
-  'out-of-stock': 'error',
+// In stock is the normal state, so it shows nothing: the rows that need attention stand out.
+const BADGES: Record<Exclude<StockLevel, 'in-stock'>, { label: string; tone: BadgeTone }> = {
+  'low-stock': { label: 'Low stock', tone: 'attention' },
+  'out-of-stock': { label: 'Out of stock', tone: 'danger' },
 };
 
 interface StockStatusChipProps {
@@ -18,5 +12,7 @@ interface StockStatusChipProps {
 }
 
 export function StockStatusChip({ level }: StockStatusChipProps) {
-  return <Chip label={LABELS[level]} color={COLORS[level]} size="small" />;
+  if (level === 'in-stock') return null;
+  const { label, tone } = BADGES[level];
+  return <StatusBadge label={label} tone={tone} />;
 }

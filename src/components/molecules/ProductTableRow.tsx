@@ -7,6 +7,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import HistoryIcon from '@mui/icons-material/History';
 import { StockStatusChip } from '../atoms/StockStatusChip';
 import { PriceLabel } from '../atoms/PriceLabel';
+import { formatQuantity } from '../../lib/numbers';
 import { getStockLevel, type Product } from '../../types/product';
 
 interface ProductTableRowProps {
@@ -24,7 +25,7 @@ export function ProductTableRow({ product, categoryCaption, onEdit, onDelete, on
     <TableRow hover>
       <TableCell>{product.name}</TableCell>
       <TableCell>{categoryCaption}</TableCell>
-      <TableCell align="right">{product.stockQuantity}</TableCell>
+      <TableCell align="right">{formatQuantity(product.stockQuantity)}</TableCell>
       <TableCell align="right">
         <PriceLabel value={product.price} />
       </TableCell>

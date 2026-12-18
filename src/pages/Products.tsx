@@ -19,12 +19,14 @@ import { ProductFormDialog } from '../components/organisms/ProductFormDialog';
 import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { usePagination, useResetPageOnChange } from '../hooks/usePagination';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { itemCardPath } from '../lib/itemCard';
 import { LOW_STOCK_THRESHOLD, type Product, type ProductPage } from '../types/product';
 
 const EMPTY_PAGE: ProductPage = { products: [], totalCount: 0 };
 
 export function Products() {
+  useDocumentTitle('Products');
   const navigate = useNavigate();
   const { categories, fetchProducts, addProduct, updateProduct, deleteProduct } = useInventoryData();
   const { canEditCatalog, canDeleteProducts } = useCurrentUser();
@@ -104,6 +106,18 @@ export function Products() {
     resetPage();
   };
 
+  // The search box is local; category and low stock are in the URL.
+  const filtered = !!categoryFilter || lowStock;
+  const clearFilters = () => {
+    setSearch('');
+    setSearchParams(new URLSearchParams(), { replace: true });
+    resetPage();
+  };
+  const emptyMessage =
+    filtered ? 'No products match these filters.' : debouncedSearch ? `No products match "${debouncedSearch}".` : 'No products yet.';
+  const emptyAction =
+    filtered ? { label: 'Clear filters', onClick: clearFilters } : debouncedSearch ? { label: 'Clear search', onClick: () => setSearch('') } : undefined;
+
   const openCreate = () => {
     setEditing(null);
     setDialogOpen(true);
@@ -117,7 +131,9 @@ export function Products() {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-        <Typography variant="h4">Products</Typography>
+        <Typography variant="h4" component="h1">
+          Products
+        </Typography>
         {canEditCatalog && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
             Add product
@@ -175,6 +191,8 @@ export function Products() {
       <ProductTable
         products={result.products}
         loading={loading}
+        emptyMessage={emptyMessage}
+        emptyAction={emptyAction}
         categories={categories}
         onEdit={canEditCatalog ? openEdit : undefined}
         onDelete={canDeleteProducts ? setDeleting : undefined}

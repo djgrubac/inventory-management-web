@@ -12,7 +12,6 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Paper from '@mui/material/Paper';
-import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
 import IconButton from '@mui/material/IconButton';
@@ -22,13 +21,34 @@ import AddIcon from '@mui/icons-material/Add';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { useCurrentUser } from '../context/CurrentUserContext';
 import { PriceLabel } from '../components/atoms/PriceLabel';
+import { OrderStatusBadge } from '../components/atoms/OrderStatusBadge';
 import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
 import { ProductPicker } from '../components/organisms/ProductPicker';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { formatDateTime } from '../lib/dates';
+import { formatQuantity } from '../lib/numbers';
 import { OrderStatus, OrderType, type Order } from '../types/order';
 import type { Product } from '../types/product';
-import { isOrderEditable, isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeLabel } from '../lib/orderLabels';
+import { isOrderEditable, isTransfer, orderTotal, orderTypeLabel } from '../lib/orderLabels';
 
 type PendingStatusChange = typeof OrderStatus.Completed | typeof OrderStatus.Cancelled;
+
+function plural(count: number, one: string, many: string): string {
+  return `${formatQuantity(count)} ${count === 1 ? one : many}`;
+}
+
+// What completing the order does to stock, in words: "This adds 182 units of 5 products
+// to stock at North. You can't undo this."
+function completeDescription(order: Order): string {
+  const units = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const what = `${plural(units, 'unit', 'units')} of ${plural(order.items.length, 'product', 'products')}`;
+  const effect = isTransfer(order)
+    ? `moves ${what} from ${order.warehouseName} to ${order.destinationWarehouseName ?? 'the destination'}`
+    : order.type === OrderType.Incoming
+      ? `adds ${what} to stock at ${order.warehouseName}`
+      : `removes ${what} from stock at ${order.warehouseName}`;
+  return `This ${effect}. You can't undo this.`;
+}
 
 export function OrderDetail() {
   const { uid = '' } = useParams<{ uid: string }>();
@@ -45,6 +65,8 @@ export function OrderDetail() {
 
   const [newProduct, setNewProduct] = useState<Product | null>(null);
   const [newQuantity, setNewQuantity] = useState('1');
+
+  useDocumentTitle(order ? `${orderTypeLabel(order.type)} order · ${formatDateTime(order.created)}` : '');
 
   const loadOrder = useCallback(async () => {
     setOrder(await fetchOrder(uid));
@@ -142,11 +164,13 @@ export function OrderDetail() {
       </Button>
 
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-        <Typography variant="h4">{orderTypeLabel(order.type)} order</Typography>
-        <Chip label={orderStatusLabel(order.status)} color={orderStatusColor(order.status)} />
+        <Typography variant="h4" component="h1">
+          {orderTypeLabel(order.type)} order
+        </Typography>
+        <OrderStatusBadge status={order.status} />
       </Stack>
       <Typography color="text.secondary" gutterBottom sx={transfer ? { mb: 2 } : undefined}>
-        {route} · Created {new Date(order.created).toLocaleString()}
+        {route} · Created {formatDateTime(order.created)}
       </Typography>
       {!transfer && (
         <Typography variant="h6" sx={{ mb: 2 }}>
@@ -163,7 +187,7 @@ export function OrderDetail() {
 
       {editable && (
         <Stack direction="row" spacing={1} sx={{ mb: 3 }}>
-          <Button variant="contained" color="success" disabled={order.items.length === 0 || busy} onClick={() => setConfirming(OrderStatus.Completed)}>
+          <Button variant="contained" disabled={order.items.length === 0 || busy} onClick={() => setConfirming(OrderStatus.Completed)}>
             Complete order
           </Button>
           <Button variant="outlined" color="error" disabled={busy} onClick={() => setConfirming(OrderStatus.Cancelled)}>
@@ -187,7 +211,7 @@ export function OrderDetail() {
             {order.items.map((item) => (
               <TableRow key={item.productUid} hover>
                 <TableCell>{item.productName}</TableCell>
-                <TableCell align="right">{item.quantity}</TableCell>
+                <TableCell align="right">{formatQuantity(item.quantity)}</TableCell>
                 {!transfer && (
                   <TableCell align="right">
                     <PriceLabel value={item.unitPrice} />
@@ -246,18 +270,24 @@ export function OrderDetail() {
         </Stack>
       )}
 
+      {/* Neither dialog says "Cancel" on the button that only closes it. */}
       <ConfirmDialog
         open={confirming !== null}
-        title={confirming === OrderStatus.Completed ? 'Complete order' : 'Cancel order'}
-        description={
-          confirming === OrderStatus.Completed
-            ? transfer
-              ? `Completing this order will move its items from ${order.warehouseName} to ${order.destinationWarehouseName ?? 'the destination'}. This cannot be undone.`
-              : `Completing this order will ${order.type === OrderType.Incoming ? 'add its items to' : 'remove its items from'} stock at ${order.warehouseName}. This cannot be undone.`
-            : 'Cancelling this order is final - it can no longer be edited or completed.'
-        }
-        confirmLabel={confirming === OrderStatus.Completed ? 'Complete' : 'Yes, cancel it'}
-        confirmColor={confirming === OrderStatus.Completed ? 'success' : 'error'}
+        {...(confirming === OrderStatus.Completed
+          ? {
+              title: 'Complete this order?',
+              description: completeDescription(order),
+              confirmLabel: 'Complete order',
+              cancelLabel: 'Not yet',
+              confirmColor: 'primary' as const,
+            }
+          : {
+              title: 'Cancel this order?',
+              description: "It stays in the list as Cancelled and can't be edited or completed again.",
+              confirmLabel: 'Cancel order',
+              cancelLabel: 'Keep order',
+              confirmColor: 'error' as const,
+            })}
         onCancel={() => setConfirming(null)}
         onConfirm={handleConfirmStatus}
       />

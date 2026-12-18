@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
@@ -15,7 +15,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Paper from '@mui/material/Paper';
-import Chip from '@mui/material/Chip';
+import Link from '@mui/material/Link';
 import Alert from '@mui/material/Alert';
 import LinearProgress from '@mui/material/LinearProgress';
 import AddIcon from '@mui/icons-material/Add';
@@ -23,16 +23,23 @@ import { useInventoryData } from '../context/InventoryDataContext';
 import { useCurrentUser } from '../context/CurrentUserContext';
 import { NewOrderDialog } from '../components/organisms/NewOrderDialog';
 import { PriceLabel } from '../components/atoms/PriceLabel';
+import { OrderStatusBadge } from '../components/atoms/OrderStatusBadge';
+import { OrderTypeTag } from '../components/atoms/OrderTypeTag';
+import { EmptyTableRow } from '../components/molecules/EmptyTableRow';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { usePagination } from '../hooks/usePagination';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { formatDateTime } from '../lib/dates';
+import { formatQuantity } from '../lib/numbers';
 import { OrderStatus, OrderType, type OrderPage } from '../types/order';
-import { isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeColor, orderTypeLabel, orderWarehouseLabel } from '../lib/orderLabels';
+import { isTransfer, orderStatusLabel, orderTotal, orderWarehouseLabel } from '../lib/orderLabels';
 
 type TabFilter = 'all' | OrderType;
 
 const EMPTY_PAGE: OrderPage = { orders: [], totalCount: 0 };
 
 export function Orders() {
+  useDocumentTitle('Orders');
   const navigate = useNavigate();
   const { warehouses, fetchOrders, createOrder } = useInventoryData();
   const { canWrite } = useCurrentUser();
@@ -103,10 +110,18 @@ export function Orders() {
     resetPage();
   };
 
+  const filtered = !!warehouseUid || tab !== 'all' || status !== '';
+  const clearFilters = () => {
+    setSearchParams(new URLSearchParams(), { replace: true });
+    resetPage();
+  };
+
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-        <Typography variant="h4">Orders</Typography>
+        <Typography variant="h4" component="h1">
+          Orders
+        </Typography>
         {writableWarehouses.length > 0 && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
             New order
@@ -174,11 +189,16 @@ export function Orders() {
           </TableHead>
           <TableBody>
             {result.orders.map((order) => (
-              <TableRow key={order.uid} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/orders/${order.uid}`)}>
-                <TableCell>{new Date(order.created).toLocaleString()}</TableCell>
+              // The date is a real link: Tab reaches it, and Cmd/Ctrl-click opens the order in a new tab.
+              <TableRow key={order.uid} hover>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  <Link component={RouterLink} to={`/orders/${order.uid}`} underline="hover">
+                    {formatDateTime(order.created)}
+                  </Link>
+                </TableCell>
                 {!warehouseUid && <TableCell>{orderWarehouseLabel(order)}</TableCell>}
                 <TableCell>
-                  <Chip label={orderTypeLabel(order.type)} color={orderTypeColor(order.type)} variant="outlined" size="small" />
+                  <OrderTypeTag type={order.type} />
                   {/* A warehouse's list includes transfers into it, so say which way it goes. */}
                   {isTransfer(order) && warehouseUid && (
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
@@ -187,18 +207,22 @@ export function Orders() {
                   )}
                 </TableCell>
                 <TableCell>
-                  <Chip label={orderStatusLabel(order.status)} color={orderStatusColor(order.status)} size="small" />
+                  <OrderStatusBadge status={order.status} />
                 </TableCell>
-                <TableCell align="right">{order.items.length}</TableCell>
+                <TableCell align="right">{formatQuantity(order.items.length)}</TableCell>
                 <TableCell align="right">{isTransfer(order) ? '—' : <PriceLabel value={orderTotal(order)} />}</TableCell>
               </TableRow>
             ))}
             {!loading && !error && result.orders.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={warehouseUid ? 5 : 6} align="center">
-                  <Typography color="text.secondary">No orders match these filters.</Typography>
-                </TableCell>
-              </TableRow>
+              <EmptyTableRow
+                colSpan={warehouseUid ? 5 : 6}
+                {...(filtered
+                  ? { message: 'No orders match these filters.', action: { label: 'Clear filters', onClick: clearFilters } }
+                  : {
+                      message: 'No orders yet.',
+                      action: writableWarehouses.length > 0 ? { label: 'New order', onClick: () => setDialogOpen(true) } : undefined,
+                    })}
+              />
             )}
           </TableBody>
         </Table>

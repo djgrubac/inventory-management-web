@@ -7,5 +7,10 @@ interface PriceLabelProps {
 
 export function PriceLabel({ value, currency = 'USD' }: PriceLabelProps) {
   const formatted = new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value);
-  return <Typography component="span">{formatted}</Typography>;
+  // inherit: the same size as the text around it, so prices don't outweigh product names.
+  return (
+    <Typography component="span" variant="inherit">
+      {formatted}
+    </Typography>
+  );
 }

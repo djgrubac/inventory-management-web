@@ -1,15 +1,15 @@
 import { useAuth0 } from '@auth0/auth0-react';
 import AppBar from '@mui/material/AppBar';
+import Box from '@mui/material/Box';
 import Divider from '@mui/material/Divider';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
-import Chip from '@mui/material/Chip';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
 import { NavLink } from 'react-router-dom';
 import { useCurrentUser } from '../../context/CurrentUserContext';
-import { roleColor } from '../../lib/userLabels';
+import { StatusBadge } from '../atoms/StatusBadge';
 
 const NAV_LINKS = [
   { to: '/', label: 'Dashboard' },
@@ -32,7 +32,7 @@ export function AppHeader() {
         <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
           Inventory Management
         </Typography>
-        <Stack direction="row" spacing={1}>
+        <Stack component="nav" aria-label="Main" direction="row" spacing={1}>
           {links.map((link) => (
             <Button
               key={link.to}
@@ -41,7 +41,8 @@ export function AppHeader() {
               end={link.to === '/'}
               color="inherit"
               sx={{
-                '&.active': { fontWeight: 700 },
+                fontWeight: 500,
+                '&.active': { color: 'primary.main', bgcolor: 'primary.light', fontWeight: 600 },
               }}
             >
               {link.label}
@@ -52,7 +53,11 @@ export function AppHeader() {
         <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
           {user?.email}
         </Typography>
-        {me?.role && <Chip label={me.role} color={roleColor(me.role)} size="small" sx={{ mr: 1 }} />}
+        {me?.role && (
+          <Box component="span" sx={{ mr: 1 }}>
+            <StatusBadge label={me.role} tone="neutral" />
+          </Box>
+        )}
         <Button color="inherit" onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}>
           Log out
         </Button>

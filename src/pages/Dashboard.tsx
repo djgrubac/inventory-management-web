@@ -1,5 +1,5 @@
 import { useCallback, type ReactNode } from 'react';
-import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
@@ -16,19 +16,23 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Paper from '@mui/material/Paper';
-import Chip from '@mui/material/Chip';
 import PaidIcon from '@mui/icons-material/Paid';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { StatCard } from '../components/molecules/StatCard';
 import { OpenOrdersCard } from '../components/molecules/OpenOrdersCard';
 import { PriceLabel } from '../components/atoms/PriceLabel';
+import { OrderStatusBadge } from '../components/atoms/OrderStatusBadge';
+import { OrderTypeTag } from '../components/atoms/OrderTypeTag';
 import { WarehouseValueChart } from '../components/organisms/WarehouseValueChart';
 import { RecentMovementsList } from '../components/organisms/RecentMovementsList';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { useLoad, type LoadState } from '../hooks/useLoad';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { formatDateTime } from '../lib/dates';
+import { formatQuantity } from '../lib/numbers';
 import { LOW_STOCK_THRESHOLD } from '../types/product';
 import { OrderStatus, OrderType, type Order } from '../types/order';
-import { isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeColor, orderTypeLabel, orderWarehouseLabel } from '../lib/orderLabels';
+import { isTransfer, orderTotal, orderWarehouseLabel } from '../lib/orderLabels';
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 
@@ -42,7 +46,9 @@ function Section<T>({ title, viewAllTo, state, children }: {
   return (
     <Stack spacing={1}>
       <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between' }}>
-        <Typography variant="h6">{title}</Typography>
+        <Typography variant="h6" component="h2">
+          {title}
+        </Typography>
         {viewAllTo && (
           <Link component={RouterLink} to={viewAllTo} variant="body2">
             View all
@@ -69,7 +75,6 @@ function useOpenOrderCount(type: OrderType, warehouseUid: string | undefined) {
 
 // showWarehouse is off when the dashboard is filtered to one warehouse: every row would repeat it.
 function RecentOrdersTable({ orders, showWarehouse }: { orders: Order[]; showWarehouse: boolean }) {
-  const navigate = useNavigate();
   return (
     <TableContainer component={Paper} variant="outlined">
       <Table size="small">
@@ -84,14 +89,18 @@ function RecentOrdersTable({ orders, showWarehouse }: { orders: Order[]; showWar
         </TableHead>
         <TableBody>
           {orders.map((order) => (
-            <TableRow key={order.uid} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/orders/${order.uid}`)}>
-              <TableCell>{new Date(order.created).toLocaleString()}</TableCell>
+            <TableRow key={order.uid} hover>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                <Link component={RouterLink} to={`/orders/${order.uid}`} underline="hover">
+                  {formatDateTime(order.created)}
+                </Link>
+              </TableCell>
               {showWarehouse && <TableCell>{orderWarehouseLabel(order)}</TableCell>}
               <TableCell>
-                <Chip label={orderTypeLabel(order.type)} color={orderTypeColor(order.type)} variant="outlined" size="small" />
+                <OrderTypeTag type={order.type} />
               </TableCell>
               <TableCell>
-                <Chip label={orderStatusLabel(order.status)} color={orderStatusColor(order.status)} size="small" />
+                <OrderStatusBadge status={order.status} />
               </TableCell>
               <TableCell align="right">{isTransfer(order) ? '—' : <PriceLabel value={orderTotal(order)} />}</TableCell>
             </TableRow>
@@ -110,6 +119,7 @@ function RecentOrdersTable({ orders, showWarehouse }: { orders: Order[]; showWar
 }
 
 export function Dashboard() {
+  useDocumentTitle('Dashboard');
   const { warehouses, fetchOrders, fetchProducts, fetchStockSummary, fetchRecentMovements } = useInventoryData();
 
   // The warehouse filter lives in the URL; an unknown or unreadable one means all warehouses.
@@ -169,7 +179,9 @@ export function Dashboard() {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-        <Typography variant="h4">Dashboard</Typography>
+        <Typography variant="h4" component="h1">
+          Dashboard
+        </Typography>
         <TextField
           label="Warehouse"
           select
@@ -193,7 +205,7 @@ export function Dashboard() {
           <StatCard
             label="Stock value"
             value={totals ? currency.format(totals.value) : '-'}
-            caption={totals ? `${totals.quantity.toLocaleString()} units · at current price` : undefined}
+            caption={totals ? `${formatQuantity(totals.quantity)} units · at current price` : undefined}
             to={warehouseUid ? `/stock?warehouse=${warehouseUid}` : '/stock'}
             icon={<PaidIcon color="primary" fontSize="large" />}
           />
@@ -201,7 +213,7 @@ export function Dashboard() {
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <StatCard
             label="Low stock"
-            value={lowStockCount.data ?? '-'}
+            value={lowStockCount.data == null ? '-' : formatQuantity(lowStockCount.data)}
             caption={`≤ ${LOW_STOCK_THRESHOLD}, all warehouses`}
             to="/products?lowStock=1"
             icon={<WarningAmberIcon color="warning" fontSize="large" />}

@@ -1,6 +1,7 @@
 import { Auth0Provider } from '@auth0/auth0-react';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
+import Box from '@mui/material/Box';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { theme } from './theme/theme';
 import { InventoryDataProvider } from './context/InventoryDataContext';
@@ -42,7 +43,9 @@ function App() {
               <InventoryDataProvider>
                 <BrowserRouter>
                   <AppHeader />
-                  <AppRoutes />
+                  <Box component="main">
+                    <AppRoutes />
+                  </Box>
                 </BrowserRouter>
               </InventoryDataProvider>
             </AccessGate>

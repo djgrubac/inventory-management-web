@@ -18,9 +18,11 @@ import { useCurrentUser } from '../context/CurrentUserContext';
 import { WarehouseFormDialog } from '../components/organisms/WarehouseFormDialog';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { useClientPagination } from '../hooks/usePagination';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import type { Warehouse } from '../types/warehouse';
 
 export function Warehouses() {
+  useDocumentTitle('Warehouses');
   const { warehouses, addWarehouse, updateWarehouse } = useInventoryData();
   // Only Administrators add warehouses; Managers edit the ones they have Write on.
   const { isAdministrator, canEditWarehouse } = useCurrentUser();
@@ -41,7 +43,9 @@ export function Warehouses() {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-        <Typography variant="h4">Warehouses</Typography>
+        <Typography variant="h4" component="h1">
+          Warehouses
+        </Typography>
         {isAdministrator && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
             Add warehouse

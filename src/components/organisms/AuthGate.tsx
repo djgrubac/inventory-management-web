@@ -29,7 +29,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <Paper variant="outlined" sx={{ p: 4, width: '100%', maxWidth: 360 }}>
         <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center' }}>
           <Inventory2Icon color="primary" fontSize="large" />
-          <Typography variant="h6">Inventory Management</Typography>
+          <Typography variant="h6" component="h1">
+            Inventory Management
+          </Typography>
           <Typography variant="body2" color="text.secondary">
             Log in to manage products, stock and orders.
           </Typography>

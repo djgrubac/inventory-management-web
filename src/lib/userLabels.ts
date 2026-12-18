@@ -1,18 +1,5 @@
 import { Role, WarehousePermission, type User } from '../types/user';
 
-export function roleColor(role: Role | null): 'primary' | 'secondary' | 'default' | 'warning' {
-  switch (role) {
-    case Role.Administrator:
-      return 'primary';
-    case Role.Manager:
-      return 'secondary';
-    case Role.Staff:
-      return 'default';
-    default:
-      return 'warning';
-  }
-}
-
 export function permissionLabel(permission: WarehousePermission): string {
   return permission === WarehousePermission.Write ? 'Write' : 'Read';
 }
