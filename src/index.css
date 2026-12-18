@@ -1,3 +1,8 @@
+/* Room for the scrollbar on every page, so short pages don't sit further right than long ones. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;

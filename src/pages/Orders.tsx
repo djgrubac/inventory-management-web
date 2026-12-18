@@ -6,8 +6,8 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -34,7 +34,7 @@ import { formatQuantity } from '../lib/numbers';
 import { OrderStatus, OrderType, type OrderPage } from '../types/order';
 import { isTransfer, orderStatusLabel, orderTotal, orderWarehouseLabel } from '../lib/orderLabels';
 
-type TabFilter = 'all' | OrderType;
+type TypeFilter = 'all' | OrderType;
 
 const EMPTY_PAGE: OrderPage = { orders: [], totalCount: 0 };
 
@@ -53,7 +53,7 @@ export function Orders() {
   const warehouseParam = searchParams.get('warehouse') ?? '';
   const warehouseUid = warehouses.some((w) => w.uid === warehouseParam) ? warehouseParam : '';
   const typeParam = Number(searchParams.get('type'));
-  const tab: TabFilter =
+  const tab: TypeFilter =
     typeParam === OrderType.Incoming || typeParam === OrderType.Outgoing || typeParam === OrderType.Transfer ? typeParam : 'all';
   const statusParam = Number(searchParams.get('status'));
   const status: OrderStatus | '' =
@@ -129,7 +129,7 @@ export function Orders() {
         )}
       </Stack>
 
-      <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
+      <Stack direction="row" spacing={2} useFlexGap sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}>
         <TextField
           label="Warehouse"
           select
@@ -160,12 +160,22 @@ export function Orders() {
             </MenuItem>
           ))}
         </TextField>
-        <Tabs value={tab} onChange={(_, v: TabFilter) => updateFilter('type', v === 'all' ? '' : String(v))}>
-          <Tab label="All" value="all" />
-          <Tab label="Incoming" value={OrderType.Incoming} />
-          <Tab label="Outgoing" value={OrderType.Outgoing} />
-          <Tab label="Transfer" value={OrderType.Transfer} />
-        </Tabs>
+        {/* A filter like the two beside it, not tabs: tabs read as switching to another page. */}
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          aria-label="Order type"
+          value={tab}
+          // null is a click on the selected option; one option always stays selected.
+          onChange={(_, v: TypeFilter | null) => {
+            if (v !== null) updateFilter('type', v === 'all' ? '' : String(v));
+          }}
+        >
+          <ToggleButton value="all">All types</ToggleButton>
+          <ToggleButton value={OrderType.Incoming}>Incoming</ToggleButton>
+          <ToggleButton value={OrderType.Outgoing}>Outgoing</ToggleButton>
+          <ToggleButton value={OrderType.Transfer}>Transfer</ToggleButton>
+        </ToggleButtonGroup>
       </Stack>
 
       {error && (

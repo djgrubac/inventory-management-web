@@ -15,8 +15,8 @@ import Paper from '@mui/material/Paper';
 import Alert from '@mui/material/Alert';
 import LinearProgress from '@mui/material/LinearProgress';
 import IconButton from '@mui/material/IconButton';
-import TuneIcon from '@mui/icons-material/Tune';
-import HistoryIcon from '@mui/icons-material/History';
+import ExposureOutlinedIcon from '@mui/icons-material/ExposureOutlined';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { useCurrentUser } from '../context/CurrentUserContext';
 import { StockStatusChip } from '../components/atoms/StockStatusChip';
@@ -27,7 +27,7 @@ import { StockAdjustDialog } from '../components/organisms/StockAdjustDialog';
 import { usePagination } from '../hooks/usePagination';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatQuantity } from '../lib/numbers';
-import { itemCardPath } from '../lib/itemCard';
+import { itemCardPath, itemCardState } from '../lib/itemCard';
 import { getStockLevel, type Product } from '../types/product';
 import type { Stock, StockPage as StockPageResult } from '../types/stock';
 
@@ -115,7 +115,6 @@ export function StockPage() {
       </Typography>
 
       <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
-        <TuneIcon color="action" fontSize="small" />
         <TextField
           label="Warehouse"
           select
@@ -195,13 +194,13 @@ export function StockPage() {
                   <IconButton
                     size="small"
                     aria-label="Item card"
-                    onClick={() => navigate(itemCardPath(stock.productUid, stock.warehouseUid))}
+                    onClick={() => navigate(itemCardPath(stock.productUid, stock.warehouseUid), { state: itemCardState('stock') })}
                   >
-                    <HistoryIcon fontSize="small" />
+                    <ReceiptLongOutlinedIcon fontSize="small" />
                   </IconButton>
                   {canWrite(stock.warehouseUid) && (
                     <IconButton size="small" aria-label="Adjust stock" onClick={() => setAdjusting(stock)}>
-                      <TuneIcon fontSize="small" />
+                      <ExposureOutlinedIcon fontSize="small" />
                     </IconButton>
                   )}
                 </TableCell>

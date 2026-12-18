@@ -20,7 +20,7 @@ import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { usePagination, useResetPageOnChange } from '../hooks/usePagination';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { itemCardPath } from '../lib/itemCard';
+import { itemCardPath, itemCardState } from '../lib/itemCard';
 import { LOW_STOCK_THRESHOLD, type Product, type ProductPage } from '../types/product';
 
 const EMPTY_PAGE: ProductPage = { products: [], totalCount: 0 };
@@ -196,7 +196,7 @@ export function Products() {
         categories={categories}
         onEdit={canEditCatalog ? openEdit : undefined}
         onDelete={canDeleteProducts ? setDeleting : undefined}
-        onOpenCard={(p) => navigate(itemCardPath(p.uid))}
+        onOpenCard={(p) => navigate(itemCardPath(p.uid), { state: itemCardState('products') })}
         footer={
           <TablePaginationBar
             count={result.totalCount}

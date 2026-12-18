@@ -23,6 +23,7 @@ import { useCurrentUser } from '../context/CurrentUserContext';
 import { PriceLabel } from '../components/atoms/PriceLabel';
 import { OrderStatusBadge } from '../components/atoms/OrderStatusBadge';
 import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
+import { FactList, type Fact } from '../components/molecules/FactList';
 import { ProductPicker } from '../components/organisms/ProductPicker';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatDateTime } from '../lib/dates';
@@ -127,10 +128,19 @@ export function OrderDetail() {
   }
 
   const transfer = isTransfer(order);
-  // Names come from the order: the user may be able to read only one side of a transfer.
-  const route = transfer
-    ? `From ${order.warehouseName} → To ${order.destinationWarehouseName ?? ''}`
-    : order.warehouseName;
+  // What someone opens an order for: where, when, how much. Names come from the order:
+  // the user may be able to read only one side of a transfer. Transfers carry no prices.
+  const facts: Fact[] = [
+    ...(transfer
+      ? [
+          { label: 'From', value: order.warehouseName },
+          { label: 'To', value: order.destinationWarehouseName ?? '—' },
+        ]
+      : [{ label: 'Warehouse', value: order.warehouseName }]),
+    { label: 'Created', value: formatDateTime(order.created) },
+    { label: 'Items', value: formatQuantity(order.items.length) },
+    ...(transfer ? [] : [{ label: 'Total', value: <PriceLabel value={orderTotal(order)} />, emphasis: true }]),
+  ];
   // Read-only users see the order but none of the controls that change it.
   const editable = isOrderEditable(order.status) && canWriteOrder(order);
   // Back to a warehouse list the user can read: the source, else the destination.
@@ -158,26 +168,19 @@ export function OrderDetail() {
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
+    <Container maxWidth="lg" sx={{ py: 4 }}>
       <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(`/orders?warehouse=${backWarehouseUid}`)} sx={{ mb: 2 }}>
         Back to orders
       </Button>
 
-      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+      {/* The status sits beside the title it describes. */}
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
         <Typography variant="h4" component="h1">
           {orderTypeLabel(order.type)} order
         </Typography>
         <OrderStatusBadge status={order.status} />
       </Stack>
-      <Typography color="text.secondary" gutterBottom sx={transfer ? { mb: 2 } : undefined}>
-        {route} · Created {formatDateTime(order.created)}
-      </Typography>
-      {!transfer && (
-        <Typography variant="h6" sx={{ mb: 2 }}>
-          Total: <PriceLabel value={orderTotal(order)} />
-        </Typography>
-      )}
-
+      <FactList facts={facts} sx={{ mb: 2 }} />
 
       {actionError && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setActionError(null)}>

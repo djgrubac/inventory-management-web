@@ -37,6 +37,17 @@ export const theme = createTheme({
     MuiTab: {
       styleOverrides: { root: { textTransform: 'none' } },
     },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          textTransform: 'none',
+          fontWeight: 600,
+          color: theme.palette.text.secondary,
+          '&.Mui-selected, &.Mui-selected:hover': { color: theme.palette.primary.main, backgroundColor: theme.palette.primary.light },
+        }),
+        sizeSmall: { height: 32, paddingInline: 12 },
+      },
+    },
     MuiLink: {
       styleOverrides: {
         root: ({ theme }) => ({

@@ -17,6 +17,7 @@ import Paper from '@mui/material/Paper';
 import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
 import LinearProgress from '@mui/material/LinearProgress';
+import Skeleton from '@mui/material/Skeleton';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { StatCard } from '../components/molecules/StatCard';
@@ -25,11 +26,17 @@ import { usePagination } from '../hooks/usePagination';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { addDays, formatDate, formatDateTime, formatLocalDate, isValidLocalDate, localMidnightIso, todayLocal } from '../lib/dates';
 import { formatQuantity } from '../lib/numbers';
-import { ITEM_CARD_DEFAULT_DAYS } from '../lib/itemCard';
+import { ITEM_CARD_DEFAULT_DAYS, type ItemCardOrigin } from '../lib/itemCard';
 import { adjustmentReasonLabel, formatSignedQuantity, movementTypeLabel, signedQuantityColor } from '../lib/stockMovementLabels';
 import { StockMovementType, type StockMovement, type StockMovementPage } from '../types/stockMovement';
 
 const MOVEMENT_TYPES = Object.values(StockMovementType);
+
+const BACK_LABELS: Record<ItemCardOrigin, string> = {
+  stock: 'Back to stock',
+  products: 'Back to products',
+  dashboard: 'Back to dashboard',
+};
 
 type FilterKey = 'warehouse' | 'type' | 'from' | 'to';
 
@@ -142,7 +149,8 @@ export function ItemCard() {
         else next.delete(key);
         return next;
       },
-      { replace: true },
+      // Keep the router state: it says which list the back button returns to.
+      { replace: true, state: location.state },
     );
     resetPage();
   };
@@ -156,15 +164,20 @@ export function ItemCard() {
         next.set('to', '');
         return next;
       },
-      { replace: true },
+      // Keep the router state: it says which list the back button returns to.
+      { replace: true, state: location.state },
     );
     resetPage();
   };
 
+  // Opened from a list: go back to it as it was (filters, page). Opened any other way
+  // (a link, a new tab): go to the product list. Either way the button says which.
+  const origin = (location.state as { from?: ItemCardOrigin } | null)?.from;
+  const knownOrigin = origin && origin in BACK_LABELS ? origin : undefined;
+  const backLabel = BACK_LABELS[knownOrigin ?? 'products'];
   const goBack = () => {
-    // Opened directly (no history in this tab): go to the product list instead.
-    if (location.key === 'default') navigate('/products');
-    else navigate(-1);
+    if (knownOrigin && location.key !== 'default') navigate(-1);
+    else navigate('/products');
   };
 
   const productName = result?.productName ?? '';
@@ -179,14 +192,16 @@ export function ItemCard() {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Button startIcon={<ArrowBackIcon />} onClick={goBack} sx={{ mb: 2 }}>
-        Back
+        {backLabel}
       </Button>
 
+      {/* Named after the product, so two item cards in two tabs can be told apart. The name
+          comes with the movements; without it (the load failed) the page is just "Item card". */}
+      {(productName || !error) && (
+        <Typography sx={{ fontSize: 12, lineHeight: '16px', fontWeight: 600, color: 'text.secondary' }}>Item card</Typography>
+      )}
       <Typography variant="h4" component="h1">
-        Item card
-      </Typography>
-      <Typography color="text.secondary" gutterBottom>
-        {productName}
+        {productName || (error ? 'Item card' : <Skeleton width={320} />)}
       </Typography>
 
       <Stack direction="row" spacing={2} sx={{ my: 2, alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 2 }}>
