@@ -17,17 +17,26 @@ import Paper from '@mui/material/Paper';
 import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
 import LinearProgress from '@mui/material/LinearProgress';
+import Skeleton from '@mui/material/Skeleton';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { StatCard } from '../components/molecules/StatCard';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { usePagination } from '../hooks/usePagination';
-import { addDays, formatLocalDate, isValidLocalDate, localMidnightIso, todayLocal } from '../lib/dates';
-import { ITEM_CARD_DEFAULT_DAYS } from '../lib/itemCard';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { addDays, formatDate, formatDateTime, formatLocalDate, isValidLocalDate, localMidnightIso, todayLocal } from '../lib/dates';
+import { formatQuantity } from '../lib/numbers';
+import { ITEM_CARD_DEFAULT_DAYS, type ItemCardOrigin } from '../lib/itemCard';
 import { adjustmentReasonLabel, formatSignedQuantity, movementTypeLabel, signedQuantityColor } from '../lib/stockMovementLabels';
 import { StockMovementType, type StockMovement, type StockMovementPage } from '../types/stockMovement';
 
 const MOVEMENT_TYPES = Object.values(StockMovementType);
+
+const BACK_LABELS: Record<ItemCardOrigin, string> = {
+  stock: 'Back to stock',
+  products: 'Back to products',
+  dashboard: 'Back to dashboard',
+};
 
 type FilterKey = 'warehouse' | 'type' | 'from' | 'to';
 
@@ -58,7 +67,7 @@ export function ItemCard() {
   const to = dateFilter(searchParams.get('to'), today);
   const rangeInvalid = !!from && !!to && from > to;
 
-  const { page, rowsPerPage, setPage, setRowsPerPage, resetPage } = usePagination(25);
+  const { page, rowsPerPage, setPage, setRowsPerPage, resetPage } = usePagination();
   // null until a page has loaded, and after an error: the balances then show "—", not a made-up 0.
   const [result, setResult] = useState<StockMovementPage | null>(null);
   const [loading, setLoading] = useState(false);
@@ -140,7 +149,8 @@ export function ItemCard() {
         else next.delete(key);
         return next;
       },
-      { replace: true },
+      // Keep the router state: it says which list the back button returns to.
+      { replace: true, state: location.state },
     );
     resetPage();
   };
@@ -154,18 +164,24 @@ export function ItemCard() {
         next.set('to', '');
         return next;
       },
-      { replace: true },
+      // Keep the router state: it says which list the back button returns to.
+      { replace: true, state: location.state },
     );
     resetPage();
   };
 
+  // Opened from a list: go back to it as it was (filters, page). Opened any other way
+  // (a link, a new tab): go to the product list. Either way the button says which.
+  const origin = (location.state as { from?: ItemCardOrigin } | null)?.from;
+  const knownOrigin = origin && origin in BACK_LABELS ? origin : undefined;
+  const backLabel = BACK_LABELS[knownOrigin ?? 'products'];
   const goBack = () => {
-    // Opened directly (no history in this tab): go to the product list instead.
-    if (location.key === 'default') navigate('/products');
-    else navigate(-1);
+    if (knownOrigin && location.key !== 'default') navigate(-1);
+    else navigate('/products');
   };
 
   const productName = result?.productName ?? '';
+  useDocumentTitle(productName ? `${productName} · Item card` : 'Item card');
   const showWarehouse = !warehouseUid;
   const columnCount = showWarehouse ? 8 : 7;
   const shown = rangeInvalid ? null : result;
@@ -176,12 +192,16 @@ export function ItemCard() {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Button startIcon={<ArrowBackIcon />} onClick={goBack} sx={{ mb: 2 }}>
-        Back
+        {backLabel}
       </Button>
 
-      <Typography variant="h4">Item card</Typography>
-      <Typography color="text.secondary" gutterBottom>
-        {productName}
+      {/* Named after the product, so two item cards in two tabs can be told apart. The name
+          comes with the movements; without it (the load failed) the page is just "Item card". */}
+      {(productName || !error) && (
+        <Typography sx={{ fontSize: 12, lineHeight: '16px', fontWeight: 600, color: 'text.secondary' }}>Item card</Typography>
+      )}
+      <Typography variant="h4" component="h1">
+        {productName || (error ? 'Item card' : <Skeleton width={320} />)}
       </Typography>
 
       <Stack direction="row" spacing={2} sx={{ my: 2, alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 2 }}>
@@ -237,10 +257,10 @@ export function ItemCard() {
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <StatCard label={openingLabel} value={shown ? shown.openingBalance : '—'} />
+          <StatCard label={openingLabel} value={shown ? formatQuantity(shown.openingBalance) : '—'} />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <StatCard label={closingLabel} value={shown ? shown.closingBalance : '—'} />
+          <StatCard label={closingLabel} value={shown ? formatQuantity(shown.closingBalance) : '—'} />
         </Grid>
       </Grid>
 
@@ -268,13 +288,13 @@ export function ItemCard() {
           <TableBody>
             {rows.map((movement) => (
               <TableRow key={movement.uid} hover>
-                <TableCell>{new Date(movement.occurredAt).toLocaleString()}</TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDateTime(movement.occurredAt)}</TableCell>
                 {showWarehouse && <TableCell>{movement.warehouse.name}</TableCell>}
                 <TableCell>{movementTypeLabel(movement.type)}</TableCell>
                 <TableCell align="right" sx={{ color: signedQuantityColor(movement.quantity), fontWeight: 500 }}>
                   {formatSignedQuantity(movement.quantity)}
                 </TableCell>
-                <TableCell align="right">{movement.runningBalance}</TableCell>
+                <TableCell align="right">{formatQuantity(movement.runningBalance)}</TableCell>
                 <TableCell>
                   {movement.reason ? adjustmentReasonLabel(movement.reason) : ''}
                   {movement.note && (
@@ -296,7 +316,7 @@ export function ItemCard() {
                   <Typography color="text.secondary">No movements in this range.</Typography>
                   {lastBefore && (
                     <Typography variant="body2" color="text.secondary">
-                      The last one before it was on {new Date(lastBefore).toLocaleDateString()}.
+                      The last one before it was on {formatDate(lastBefore)}.
                     </Typography>
                   )}
                   {(from || to) && !rangeInvalid && (

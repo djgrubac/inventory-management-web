@@ -4,9 +4,10 @@ import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import HistoryIcon from '@mui/icons-material/History';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import { StockStatusChip } from '../atoms/StockStatusChip';
 import { PriceLabel } from '../atoms/PriceLabel';
+import { formatQuantity } from '../../lib/numbers';
 import { getStockLevel, type Product } from '../../types/product';
 
 interface ProductTableRowProps {
@@ -24,7 +25,7 @@ export function ProductTableRow({ product, categoryCaption, onEdit, onDelete, on
     <TableRow hover>
       <TableCell>{product.name}</TableCell>
       <TableCell>{categoryCaption}</TableCell>
-      <TableCell align="right">{product.stockQuantity}</TableCell>
+      <TableCell align="right">{formatQuantity(product.stockQuantity)}</TableCell>
       <TableCell align="right">
         <PriceLabel value={product.price} />
       </TableCell>
@@ -35,7 +36,7 @@ export function ProductTableRow({ product, categoryCaption, onEdit, onDelete, on
         <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
           {onOpenCard && (
             <IconButton size="small" aria-label="Item card" onClick={() => onOpenCard(product)}>
-              <HistoryIcon fontSize="small" />
+              <ReceiptLongOutlinedIcon fontSize="small" />
             </IconButton>
           )}
           {onEdit && (

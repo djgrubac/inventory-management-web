@@ -17,17 +17,6 @@ export function orderTypeLabel(type: OrderType): string {
   }
 }
 
-export function orderTypeColor(type: OrderType): 'primary' | 'secondary' | 'info' {
-  switch (type) {
-    case OrderType.Outgoing:
-      return 'secondary';
-    case OrderType.Transfer:
-      return 'info';
-    default:
-      return 'primary';
-  }
-}
-
 export function isTransfer(order: Pick<Order, 'type'>): boolean {
   return order.type === OrderType.Transfer;
 }
@@ -41,27 +30,15 @@ export function orderWarehouseLabel(order: Order): string {
 
 export function orderStatusLabel(status: OrderStatus): string {
   switch (status) {
+    // "Open", as the dashboard counts them; the API calls the state Pending.
     case OrderStatus.Pending:
-      return 'Pending';
+      return 'Open';
     case OrderStatus.Completed:
       return 'Completed';
     case OrderStatus.Cancelled:
       return 'Cancelled';
     default:
       return 'Unknown';
-  }
-}
-
-export function orderStatusColor(status: OrderStatus): 'warning' | 'success' | 'error' | 'default' {
-  switch (status) {
-    case OrderStatus.Pending:
-      return 'warning';
-    case OrderStatus.Completed:
-      return 'success';
-    case OrderStatus.Cancelled:
-      return 'error';
-    default:
-      return 'default';
   }
 }
 

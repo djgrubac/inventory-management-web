@@ -5,6 +5,7 @@ import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { BarChart } from '@mui/x-charts/BarChart';
 import type { WarehouseStockSummary } from '../../types/stock';
+import { formatQuantity } from '../../lib/numbers';
 
 const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -41,7 +42,8 @@ export function WarehouseValueChart({ rows }: WarehouseValueChartProps) {
         dataset={ranked.map((r) => ({ uid: r.warehouseUid, value: r.value }))}
         layout="horizontal"
         height={ranked.length * ROW_HEIGHT + 40}
-        margin={{ left: 8, right: 16, top: 8, bottom: 8 }}
+        // The right margin holds the value label after the longest bar, however narrow the card.
+        margin={{ left: 8, right: 56, top: 8, bottom: 8 }}
         yAxis={[
           {
             scaleType: 'band',
@@ -57,11 +59,12 @@ export function WarehouseValueChart({ rows }: WarehouseValueChartProps) {
           {
             dataKey: 'value',
             label: 'Value at current price',
-            color: theme.palette.primary.main,
+            // The CSS variable, so the bars follow light and dark mode.
+            color: (theme.vars ?? theme).palette.primary.main,
             barLabel: (item) => (item.value == null ? null : compact.format(item.value)),
             barLabelPlacement: 'outside',
             valueFormatter: (value, { dataIndex }) =>
-              value == null ? '' : `${full.format(value)} · ${ranked[dataIndex].quantity.toLocaleString()} units`,
+              value == null ? '' : `${full.format(value)} · ${formatQuantity(ranked[dataIndex].quantity)} units`,
           },
         ]}
         grid={{ vertical: false }}

@@ -9,13 +9,25 @@ interface ConfirmDialogProps {
   open: boolean;
   title: string;
   description: string;
-  confirmLabel?: string;
-  confirmColor?: 'error' | 'success' | 'primary';
+  // Name both buttons after what they do ("Keep order", "Cancel order"), so the one
+  // that closes the dialog never shares a word with the one that can't be undone.
+  confirmLabel: string;
+  cancelLabel?: string;
+  confirmColor?: 'error' | 'primary';
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-export function ConfirmDialog({ open, title, description, confirmLabel = 'Confirm', confirmColor = 'error', onCancel, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  open,
+  title,
+  description,
+  confirmLabel,
+  cancelLabel = 'Cancel',
+  confirmColor = 'error',
+  onCancel,
+  onConfirm,
+}: ConfirmDialogProps) {
   return (
     <Dialog open={open} onClose={onCancel}>
       <DialogTitle>{title}</DialogTitle>
@@ -23,7 +35,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel = 'Confir
         <DialogContentText>{description}</DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button onClick={onCancel}>{cancelLabel}</Button>
         <Button onClick={onConfirm} color={confirmColor} variant="contained">
           {confirmLabel}
         </Button>

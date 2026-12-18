@@ -8,6 +8,8 @@ interface CurrentUserContextValue {
   user: CurrentUser | null;
   loading: boolean;
   error: string | null;
+  // The last load failed before the API answered: offline, or the server is down.
+  unreachable: boolean;
   // Loads /api/users/me again, e.g. after an Administrator gave this user a role.
   refresh: () => Promise<void>;
   isAdministrator: boolean;
@@ -33,10 +35,12 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [unreachable, setUnreachable] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setUnreachable(false);
     try {
       const response = await apiFetch('/api/users/me');
       if (!response.ok) throw await apiError(response, 'load your account');
@@ -44,6 +48,8 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error(err);
       setError(err instanceof Error ? err.message : 'Failed to load your account.');
+      // fetch() rejects with a TypeError only when no response came back at all.
+      setUnreachable(err instanceof TypeError);
     } finally {
       setLoading(false);
     }
@@ -64,6 +70,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       error,
+      unreachable,
       refresh,
       isAdministrator,
       canManageUsers: (user?.assignableRoles.length ?? 0) > 0,
@@ -74,7 +81,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
         canWrite(order.warehouseUid) && (order.destinationWarehouseUid === null || canWrite(order.destinationWarehouseUid)),
       canEditWarehouse: (warehouseUid) => isAdministrator || (isManager && writable.has(warehouseUid)),
     };
-  }, [user, loading, error, refresh]);
+  }, [user, loading, error, unreachable, refresh]);
 
   return <CurrentUserContext.Provider value={value}>{children}</CurrentUserContext.Provider>;
 }

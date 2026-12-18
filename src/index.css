@@ -1,5 +1,6 @@
-:root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+/* Room for the scrollbar on every page, so short pages don't sit further right than long ones. */
+html {
+  scrollbar-gutter: stable;
 }
 
 body {

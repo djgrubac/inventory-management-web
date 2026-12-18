@@ -15,22 +15,26 @@ import Paper from '@mui/material/Paper';
 import Alert from '@mui/material/Alert';
 import LinearProgress from '@mui/material/LinearProgress';
 import IconButton from '@mui/material/IconButton';
-import TuneIcon from '@mui/icons-material/Tune';
-import HistoryIcon from '@mui/icons-material/History';
+import ExposureOutlinedIcon from '@mui/icons-material/ExposureOutlined';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { useCurrentUser } from '../context/CurrentUserContext';
 import { StockStatusChip } from '../components/atoms/StockStatusChip';
+import { EmptyTableRow } from '../components/molecules/EmptyTableRow';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { ProductPicker } from '../components/organisms/ProductPicker';
 import { StockAdjustDialog } from '../components/organisms/StockAdjustDialog';
 import { usePagination } from '../hooks/usePagination';
-import { itemCardPath } from '../lib/itemCard';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { formatQuantity } from '../lib/numbers';
+import { itemCardPath, itemCardState } from '../lib/itemCard';
 import { getStockLevel, type Product } from '../types/product';
 import type { Stock, StockPage as StockPageResult } from '../types/stock';
 
 const EMPTY_PAGE: StockPageResult = { stocks: [], totalCount: 0 };
 
 export function StockPage() {
+  useDocumentTitle('Stock');
   const navigate = useNavigate();
   const { warehouses, categories, fetchStocks, adjustStock } = useInventoryData();
   const { canWrite } = useCurrentUser();
@@ -67,6 +71,13 @@ export function StockPage() {
     resetPage();
   };
 
+  const filtered = !!warehouseFilter || !!categoryFilter || !!productFilter;
+  const clearFilters = () => {
+    setProductFilter(null);
+    setSearchParams(new URLSearchParams(), { replace: true });
+    resetPage();
+  };
+
   useEffect(() => {
     let ignore = false;
     setLoading(true);
@@ -99,12 +110,11 @@ export function StockPage() {
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Typography variant="h4" gutterBottom>
+      <Typography variant="h4" component="h1" gutterBottom>
         Stock
       </Typography>
 
       <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
-        <TuneIcon color="action" fontSize="small" />
         <TextField
           label="Warehouse"
           select
@@ -176,7 +186,7 @@ export function StockPage() {
               <TableRow key={`${stock.warehouseUid}-${stock.productUid}`} hover>
                 <TableCell>{stock.productName}</TableCell>
                 <TableCell>{stock.warehouseName}</TableCell>
-                <TableCell align="right">{stock.quantity}</TableCell>
+                <TableCell align="right">{formatQuantity(stock.quantity)}</TableCell>
                 <TableCell>
                   <StockStatusChip level={getStockLevel(stock.quantity)} />
                 </TableCell>
@@ -184,24 +194,25 @@ export function StockPage() {
                   <IconButton
                     size="small"
                     aria-label="Item card"
-                    onClick={() => navigate(itemCardPath(stock.productUid, stock.warehouseUid))}
+                    onClick={() => navigate(itemCardPath(stock.productUid, stock.warehouseUid), { state: itemCardState('stock') })}
                   >
-                    <HistoryIcon fontSize="small" />
+                    <ReceiptLongOutlinedIcon fontSize="small" />
                   </IconButton>
                   {canWrite(stock.warehouseUid) && (
                     <IconButton size="small" aria-label="Adjust stock" onClick={() => setAdjusting(stock)}>
-                      <TuneIcon fontSize="small" />
+                      <ExposureOutlinedIcon fontSize="small" />
                     </IconButton>
                   )}
                 </TableCell>
               </TableRow>
             ))}
             {!loading && !error && result.stocks.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} align="center">
-                  <Typography color="text.secondary">No stock records match these filters.</Typography>
-                </TableCell>
-              </TableRow>
+              <EmptyTableRow
+                colSpan={5}
+                {...(filtered
+                  ? { message: 'No stock records match these filters.', action: { label: 'Clear filters', onClick: clearFilters } }
+                  : { message: 'No stock records yet.' })}
+              />
             )}
           </TableBody>
         </Table>

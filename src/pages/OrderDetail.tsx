@@ -1,84 +1,44 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
-import Paper from '@mui/material/Paper';
-import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
-import IconButton from '@mui/material/IconButton';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { useCurrentUser } from '../context/CurrentUserContext';
-import { PriceLabel } from '../components/atoms/PriceLabel';
-import { ConfirmDialog } from '../components/molecules/ConfirmDialog';
+import { OrderStatusBadge } from '../components/atoms/OrderStatusBadge';
+import { OrderFacts } from '../components/molecules/OrderFacts';
+import { OrderLinesTable } from '../components/organisms/OrderLinesTable';
+import { OrderStatusDialog, type PendingStatusChange } from '../components/organisms/OrderStatusDialog';
 import { ProductPicker } from '../components/organisms/ProductPicker';
-import { OrderStatus, OrderType, type Order } from '../types/order';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useOrder } from '../hooks/useOrder';
+import { formatDateTime } from '../lib/dates';
+import { OrderStatus } from '../types/order';
 import type { Product } from '../types/product';
-import { isOrderEditable, isTransfer, orderStatusColor, orderStatusLabel, orderTotal, orderTypeLabel } from '../lib/orderLabels';
+import { isOrderEditable, orderTypeLabel } from '../lib/orderLabels';
+import { listSearchOf } from '../lib/orderPanel';
 
-type PendingStatusChange = typeof OrderStatus.Completed | typeof OrderStatus.Cancelled;
-
+// The full page for one order, at /orders/<id>/full: everything the order panel shows,
+// plus adding and removing lines.
 export function OrderDetail() {
   const { uid = '' } = useParams<{ uid: string }>();
   const navigate = useNavigate();
-  const { warehouses, fetchOrder, addOrderItem, removeOrderItem, changeOrderStatus } = useInventoryData();
+  const location = useLocation();
+  const { addOrderItem, removeOrderItem, changeOrderStatus } = useInventoryData();
   const { canWriteOrder } = useCurrentUser();
-
-  // undefined = still loading, null = not found
-  const [order, setOrder] = useState<Order | null | undefined>(undefined);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { order, loadError, actionError, clearActionError, busy, run } = useOrder(uid);
   const [confirming, setConfirming] = useState<PendingStatusChange | null>(null);
 
   const [newProduct, setNewProduct] = useState<Product | null>(null);
   const [newQuantity, setNewQuantity] = useState('1');
 
-  const loadOrder = useCallback(async () => {
-    setOrder(await fetchOrder(uid));
-  }, [fetchOrder, uid]);
-
-  useEffect(() => {
-    setOrder(undefined);
-    setLoadError(null);
-    loadOrder().catch((err) => {
-      console.error(err);
-      setLoadError(err instanceof Error ? err.message : 'Failed to load order.');
-    });
-  }, [loadOrder]);
-
-  // Runs a mutation, then reloads the order so totals and merged quantities
-  // come from the server. Errors (e.g. insufficient stock) are shown inline.
-  // After a failure the order is reloaded too: a 409 means someone else changed
-  // it, so the message appears next to its current state.
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    setActionError(null);
-    try {
-      await action();
-      await loadOrder();
-      return true;
-    } catch (err) {
-      console.error(err);
-      setActionError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
-      await loadOrder().catch((reloadErr) => console.error(reloadErr));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
+  useDocumentTitle(order ? `${orderTypeLabel(order.type)} order · ${formatDateTime(order.created)}` : '');
 
   if (loadError) {
     return (
@@ -104,19 +64,8 @@ export function OrderDetail() {
     );
   }
 
-  const transfer = isTransfer(order);
-  // Names come from the order: the user may be able to read only one side of a transfer.
-  const route = transfer
-    ? `From ${order.warehouseName} → To ${order.destinationWarehouseName ?? ''}`
-    : order.warehouseName;
   // Read-only users see the order but none of the controls that change it.
   const editable = isOrderEditable(order.status) && canWriteOrder(order);
-  // Back to a warehouse list the user can read: the source, else the destination.
-  const backWarehouseUid = warehouses.some((w) => w.uid === order.warehouseUid)
-    ? order.warehouseUid
-    : (order.destinationWarehouseUid ?? order.warehouseUid);
-  // Transfers carry no prices on screen.
-  const columnCount = (transfer ? 2 : 4) + (editable ? 1 : 0);
   const quantity = Number(newQuantity);
 
   const handleAddItem = async () => {
@@ -136,34 +85,35 @@ export function OrderDetail() {
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(`/orders?warehouse=${backWarehouseUid}`)} sx={{ mb: 2 }}>
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      {/* Back to the list as it was left (its filters come along in router state); opened from
+          anywhere else, the whole list. */}
+      <Button
+        startIcon={<ArrowBackIcon />}
+        onClick={() => navigate({ pathname: '/orders', search: listSearchOf(location.state) })}
+        sx={{ mb: 2 }}
+      >
         Back to orders
       </Button>
 
-      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-        <Typography variant="h4">{orderTypeLabel(order.type)} order</Typography>
-        <Chip label={orderStatusLabel(order.status)} color={orderStatusColor(order.status)} />
-      </Stack>
-      <Typography color="text.secondary" gutterBottom sx={transfer ? { mb: 2 } : undefined}>
-        {route} · Created {new Date(order.created).toLocaleString()}
-      </Typography>
-      {!transfer && (
-        <Typography variant="h6" sx={{ mb: 2 }}>
-          Total: <PriceLabel value={orderTotal(order)} />
+      {/* The status sits beside the title it describes. */}
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
+        <Typography variant="h4" component="h1">
+          {orderTypeLabel(order.type)} order
         </Typography>
-      )}
-
+        <OrderStatusBadge status={order.status} />
+      </Stack>
+      <OrderFacts order={order} sx={{ mb: 2 }} />
 
       {actionError && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setActionError(null)}>
+        <Alert severity="error" sx={{ mb: 2 }} onClose={clearActionError}>
           {actionError}
         </Alert>
       )}
 
       {editable && (
         <Stack direction="row" spacing={1} sx={{ mb: 3 }}>
-          <Button variant="contained" color="success" disabled={order.items.length === 0 || busy} onClick={() => setConfirming(OrderStatus.Completed)}>
+          <Button variant="contained" disabled={order.items.length === 0 || busy} onClick={() => setConfirming(OrderStatus.Completed)}>
             Complete order
           </Button>
           <Button variant="outlined" color="error" disabled={busy} onClick={() => setConfirming(OrderStatus.Cancelled)}>
@@ -172,56 +122,12 @@ export function OrderDetail() {
         </Stack>
       )}
 
-      <TableContainer component={Paper} variant="outlined" sx={{ mb: editable ? 2 : 0 }}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>Product</TableCell>
-              <TableCell align="right">Quantity</TableCell>
-              {!transfer && <TableCell align="right">Unit price</TableCell>}
-              {!transfer && <TableCell align="right">Total</TableCell>}
-              {editable && <TableCell align="right">Actions</TableCell>}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {order.items.map((item) => (
-              <TableRow key={item.productUid} hover>
-                <TableCell>{item.productName}</TableCell>
-                <TableCell align="right">{item.quantity}</TableCell>
-                {!transfer && (
-                  <TableCell align="right">
-                    <PriceLabel value={item.unitPrice} />
-                  </TableCell>
-                )}
-                {!transfer && (
-                  <TableCell align="right">
-                    <PriceLabel value={item.unitPrice * item.quantity} />
-                  </TableCell>
-                )}
-                {editable && (
-                  <TableCell align="right">
-                    <IconButton
-                      size="small"
-                      aria-label="Remove item"
-                      disabled={busy}
-                      onClick={() => run(() => removeOrderItem(order.uid, item.productUid))}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </TableCell>
-                )}
-              </TableRow>
-            ))}
-            {order.items.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={columnCount} align="center">
-                  <Typography color="text.secondary">No items on this order yet.</Typography>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <OrderLinesTable
+        order={order}
+        busy={busy}
+        onRemove={editable ? (productUid) => run(() => removeOrderItem(order.uid, productUid)) : undefined}
+        sx={{ mb: editable ? 2 : 0 }}
+      />
 
       {editable && (
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
@@ -246,21 +152,7 @@ export function OrderDetail() {
         </Stack>
       )}
 
-      <ConfirmDialog
-        open={confirming !== null}
-        title={confirming === OrderStatus.Completed ? 'Complete order' : 'Cancel order'}
-        description={
-          confirming === OrderStatus.Completed
-            ? transfer
-              ? `Completing this order will move its items from ${order.warehouseName} to ${order.destinationWarehouseName ?? 'the destination'}. This cannot be undone.`
-              : `Completing this order will ${order.type === OrderType.Incoming ? 'add its items to' : 'remove its items from'} stock at ${order.warehouseName}. This cannot be undone.`
-            : 'Cancelling this order is final - it can no longer be edited or completed.'
-        }
-        confirmLabel={confirming === OrderStatus.Completed ? 'Complete' : 'Yes, cancel it'}
-        confirmColor={confirming === OrderStatus.Completed ? 'success' : 'error'}
-        onCancel={() => setConfirming(null)}
-        onConfirm={handleConfirmStatus}
-      />
+      <OrderStatusDialog order={order} pending={confirming} onCancel={() => setConfirming(null)} onConfirm={handleConfirmStatus} />
     </Container>
   );
 }

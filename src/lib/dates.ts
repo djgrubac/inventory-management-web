@@ -42,11 +42,27 @@ export function localMidnightIso(date: string): string {
   return parse(date).toISOString();
 }
 
-export function formatLocalDate(date: string): string {
-  return parse(date).toLocaleDateString();
+// One format everywhere, whatever the browser's language: "10 Dec 2026, 20:27" and
+// "10 Dec 2026". A spelled-out month can't be read as the wrong day, and seconds are noise.
+const DATE_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const DATE_ONLY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// An instant from the API (ISO 8601), in the user's time zone.
+export function formatDateTime(iso: string): string {
+  return DATE_TIME.format(new Date(iso));
 }
 
-const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+export function formatDate(iso: string): string {
+  return DATE_ONLY.format(new Date(iso));
+}
+
+// A local calendar day in "YYYY-MM-DD" form.
+export function formatLocalDate(date: string): string {
+  return DATE_ONLY.format(parse(date));
+}
+
+// English like the rest of the app, not the browser's language.
+const RELATIVE = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' });
 
 // "just now", "5 minutes ago", "3 hours ago", "yesterday"; a week or older shows the date.
 export function formatTimeAgo(iso: string, now: Date = new Date()): string {
@@ -58,5 +74,5 @@ export function formatTimeAgo(iso: string, now: Date = new Date()): string {
   if (hours < 24) return RELATIVE.format(-hours, 'hour');
   const days = Math.round(hours / 24);
   if (days < 7) return RELATIVE.format(-days, 'day');
-  return then.toLocaleDateString();
+  return DATE_ONLY.format(then);
 }

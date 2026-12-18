@@ -7,8 +7,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Paper from '@mui/material/Paper';
 import LinearProgress from '@mui/material/LinearProgress';
-import Typography from '@mui/material/Typography';
 import { ProductTableRow } from '../molecules/ProductTableRow';
+import { EmptyTableRow } from '../molecules/EmptyTableRow';
 import type { Category } from '../../types/category';
 import type { Product } from '../../types/product';
 
@@ -19,11 +19,24 @@ interface ProductTableProps {
   onDelete?: (product: Product) => void;
   onOpenCard?: (product: Product) => void;
   footer?: ReactNode;
-  // Shows a progress bar and holds back the "No products found" row.
+  // Shows a progress bar and holds back the empty row.
   loading?: boolean;
+  // What the empty table says, and how to get rows back (e.g. clear the search).
+  emptyMessage?: string;
+  emptyAction?: { label: string; onClick: () => void };
 }
 
-export function ProductTable({ products, categories, onEdit, onDelete, onOpenCard, footer, loading = false }: ProductTableProps) {
+export function ProductTable({
+  products,
+  categories,
+  onEdit,
+  onDelete,
+  onOpenCard,
+  footer,
+  loading = false,
+  emptyMessage = 'No products yet.',
+  emptyAction,
+}: ProductTableProps) {
   const categoryCaption = (categoryUid: string) => categories.find((c) => c.uid === categoryUid)?.caption ?? 'Uncategorized';
 
   return (
@@ -51,13 +64,7 @@ export function ProductTable({ products, categories, onEdit, onDelete, onOpenCar
               onOpenCard={onOpenCard}
             />
           ))}
-          {!loading && products.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={6} align="center">
-                <Typography color="text.secondary">No products found.</Typography>
-              </TableCell>
-            </TableRow>
-          )}
+          {!loading && products.length === 0 && <EmptyTableRow colSpan={6} message={emptyMessage} action={emptyAction} />}
         </TableBody>
       </Table>
       {footer}

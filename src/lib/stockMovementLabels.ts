@@ -1,4 +1,5 @@
 import { AdjustmentReason, StockMovementType } from '../types/stockMovement';
+import { formatQuantity } from './numbers';
 
 const MOVEMENT_TYPE_LABELS: Record<StockMovementType, string> = {
   [StockMovementType.OpeningBalance]: 'Opening balance',
@@ -25,10 +26,10 @@ export function adjustmentReasonLabel(reason: AdjustmentReason): string {
   return ADJUSTMENT_REASON_LABELS[reason] ?? 'Unknown';
 }
 
-// "+5", "−3" (a real minus sign, U+2212) or "0".
+// "+5", "−1,250" (a real minus sign, U+2212) or "0".
 export function formatSignedQuantity(quantity: number): string {
-  if (quantity > 0) return `+${quantity}`;
-  if (quantity < 0) return `−${Math.abs(quantity)}`;
+  if (quantity > 0) return `+${formatQuantity(quantity)}`;
+  if (quantity < 0) return `−${formatQuantity(Math.abs(quantity))}`;
   return '0';
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '@mui/material/Alert';
-import Chip from '@mui/material/Chip';
+import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
@@ -21,12 +21,16 @@ import EditIcon from '@mui/icons-material/Edit';
 import { useCurrentUser } from '../context/CurrentUserContext';
 import { useInventoryData } from '../context/InventoryDataContext';
 import { UserAccessDialog } from '../components/organisms/UserAccessDialog';
+import { StatusBadge } from '../components/atoms/StatusBadge';
+import { EmptyTableRow } from '../components/molecules/EmptyTableRow';
 import { TablePaginationBar } from '../components/molecules/TablePaginationBar';
 import { useApiFetch } from '../hooks/useApiFetch';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { usePagination, useResetPageOnChange } from '../hooks/usePagination';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { apiError, toQueryString } from '../lib/api';
-import { roleColor, warehousesSummary } from '../lib/userLabels';
+import { formatDate } from '../lib/dates';
+import { warehousesSummary } from '../lib/userLabels';
 import type { User, UserAccessResult, UserAccessValues, UsersApiResponse } from '../types/user';
 
 interface Notice {
@@ -34,8 +38,39 @@ interface Notice {
   message: string;
 }
 
+// Read out by screen readers, not shown.
+// Lengths as strings: in sx a bare 1 means 100%.
+const VISUALLY_HIDDEN = {
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  margin: '-1px',
+  padding: 0,
+  border: 0,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+} as const;
+
+// Auth0 fills in the email as the name when someone signs up without one; showing it
+// twice hides who has really given a name.
+function UserName({ user }: { user: User }) {
+  if (user.name && user.name !== user.email) return <>{user.name}</>;
+  return (
+    <>
+      <Box component="span" aria-hidden sx={{ color: 'text.secondary' }}>
+        —
+      </Box>
+      <Box component="span" sx={VISUALLY_HIDDEN}>
+        No name
+      </Box>
+    </>
+  );
+}
+
 // Administrators and Managers give people who signed up a role and warehouses.
 export function Users() {
+  useDocumentTitle('Users');
   const apiFetch = useApiFetch();
   const { user: me, canWrite } = useCurrentUser();
   const { warehouses } = useInventoryData();
@@ -114,9 +149,15 @@ export function Users() {
     [apiFetch],
   );
 
+  const clearFilters = () => {
+    setSearch('');
+    setNewOnly(false);
+    resetPage();
+  };
+
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Typography variant="h4" sx={{ mb: 2 }}>
+      <Typography variant="h4" component="h1" sx={{ mb: 2 }}>
         Users
       </Typography>
 
@@ -170,10 +211,13 @@ export function Users() {
             {users.map((user) => (
               <TableRow key={user.uid} hover>
                 <TableCell>{user.email || '—'}</TableCell>
-                <TableCell>{user.name || '—'}</TableCell>
-                <TableCell>{new Date(user.created).toLocaleDateString()}</TableCell>
                 <TableCell>
-                  <Chip label={user.role ?? 'New'} color={roleColor(user.role)} size="small" />
+                  <UserName user={user} />
+                </TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(user.created)}</TableCell>
+                <TableCell>
+                  {/* A role is a category, so neutral; someone without one needs an admin. */}
+                  {user.role ? <StatusBadge label={user.role} tone="neutral" /> : <StatusBadge label="Waiting for access" tone="attention" />}
                 </TableCell>
                 <TableCell sx={{ maxWidth: 320 }}>{warehousesSummary(user)}</TableCell>
                 <TableCell align="right">
@@ -194,13 +238,14 @@ export function Users() {
               </TableRow>
             ))}
             {!loading && !error && users.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} align="center">
-                  <Typography color="text.secondary">
-                    {newOnly ? 'Nobody is waiting for access.' : 'No users found.'}
-                  </Typography>
-                </TableCell>
-              </TableRow>
+              <EmptyTableRow
+                colSpan={6}
+                {...(debouncedSearch
+                  ? { message: `No users match "${debouncedSearch}".`, action: { label: newOnly ? 'Clear filters' : 'Clear search', onClick: clearFilters } }
+                  : newOnly
+                    ? { message: 'Nobody is waiting for access.', action: { label: 'Show all users', onClick: clearFilters } }
+                    : { message: 'No users yet.' })}
+              />
             )}
           </TableBody>
         </Table>

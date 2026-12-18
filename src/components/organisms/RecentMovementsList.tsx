@@ -7,7 +7,7 @@ import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
 import CallReceivedIcon from '@mui/icons-material/CallReceived';
 import CallMadeIcon from '@mui/icons-material/CallMade';
-import { itemCardPath } from '../../lib/itemCard';
+import { itemCardPath, itemCardState } from '../../lib/itemCard';
 import { formatTimeAgo } from '../../lib/dates';
 import { formatSignedQuantity, movementTypeLabel, signedQuantityColor } from '../../lib/stockMovementLabels';
 import type { RecentMovement } from '../../types/stockMovement';
@@ -31,7 +31,7 @@ export function RecentMovementsList({ rows, showWarehouse = true }: RecentMoveme
             <ListItemButton
               key={movement.uid}
               divider
-              onClick={() => navigate(itemCardPath(movement.product.uid, movement.warehouse.uid))}
+              onClick={() => navigate(itemCardPath(movement.product.uid, movement.warehouse.uid), { state: itemCardState('dashboard') })}
             >
               <ListItemIcon sx={{ minWidth: 36, color: signedQuantityColor(movement.quantity) }}>
                 {incoming ? <CallReceivedIcon fontSize="small" /> : <CallMadeIcon fontSize="small" />}

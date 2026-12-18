@@ -7,7 +7,8 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Inventory2Icon from '@mui/icons-material/Inventory2';
+import { Logo } from '../atoms/Logo';
+import { APP_NAME } from '../../lib/appName';
 
 // Renders the app only for logged-in users, so every API call has an Auth0
 // token to send. Everyone else sees a login screen.
@@ -28,8 +29,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <Box sx={{ display: 'flex', justifyContent: 'center', mt: 12, px: 2 }}>
       <Paper variant="outlined" sx={{ p: 4, width: '100%', maxWidth: 360 }}>
         <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center' }}>
-          <Inventory2Icon color="primary" fontSize="large" />
-          <Typography variant="h6">Inventory Management</Typography>
+          <Logo height={64} />
+          <Typography variant="h5" component="h1" sx={{ fontWeight: 700, letterSpacing: '0.02em' }}>
+            {APP_NAME}
+          </Typography>
           <Typography variant="body2" color="text.secondary">
             Log in to manage products, stock and orders.
           </Typography>

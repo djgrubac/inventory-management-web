@@ -1,11 +1,14 @@
 import { Auth0Provider } from '@auth0/auth0-react';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
+import Box from '@mui/material/Box';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { theme } from './theme/theme';
 import { InventoryDataProvider } from './context/InventoryDataContext';
 import { CurrentUserProvider, useCurrentUser } from './context/CurrentUserContext';
-import { AppHeader } from './components/organisms/AppHeader';
+import { AppSidebar } from './components/organisms/AppSidebar';
+import { OrderPanel } from './components/organisms/OrderPanel';
+import { SIDEBAR_BREAKPOINT } from './theme/layout';
 import { AuthGate } from './components/organisms/AuthGate';
 import { AccessGate } from './components/organisms/AccessGate';
 import { Dashboard } from './pages/Dashboard';
@@ -32,8 +35,9 @@ function App() {
       authorizationParams={{ redirect_uri: window.location.origin, audience: AUTH0_AUDIENCE }}
       cacheLocation="localstorage"
     >
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
+      {/* Light, dark, or the computer's own setting (the default); the choice is saved in localStorage. */}
+      <ThemeProvider theme={theme} defaultMode="system" disableTransitionOnChange>
+        <CssBaseline enableColorScheme />
         <AuthGate>
           <CurrentUserProvider>
             {/* The data provider loads warehouses etc. on mount, so it only
@@ -41,8 +45,20 @@ function App() {
             <AccessGate>
               <InventoryDataProvider>
                 <BrowserRouter>
-                  <AppHeader />
-                  <AppRoutes />
+                  {/* Sidebar beside the page; on a phone, a top bar above it. */}
+                  <Box
+                    sx={(theme) => ({
+                      display: 'flex',
+                      flexDirection: 'column',
+                      minHeight: '100vh',
+                      [theme.breakpoints.up(SIDEBAR_BREAKPOINT)]: { flexDirection: 'row' },
+                    })}
+                  >
+                    <AppSidebar />
+                    <Box component="main" sx={{ flex: 1, minWidth: 0 }}>
+                      <AppRoutes />
+                    </Box>
+                  </Box>
                 </BrowserRouter>
               </InventoryDataProvider>
             </AccessGate>
@@ -63,8 +79,11 @@ function AppRoutes() {
       <Route path="/stock" element={<StockPage />} />
       <Route path="/products" element={<Products />} />
       <Route path="/products/:productUid/card" element={<ItemCard />} />
-      <Route path="/orders" element={<Orders />} />
-      <Route path="/orders/:uid" element={<OrderDetail />} />
+      {/* An order opens in a panel over its list, at its own address; "Open full page" goes to /full. */}
+      <Route path="/orders" element={<Orders />}>
+        <Route path=":uid" element={<OrderPanel />} />
+      </Route>
+      <Route path="/orders/:uid/full" element={<OrderDetail />} />
       {canManageUsers && <Route path="/users" element={<Users />} />}
     </Routes>
   );
